@@ -4,7 +4,7 @@
 <section class="auth-page vault-page">
   <p class="eyebrow">MEMBER ACCESS</p>
   <h1>Create your WatchVault account</h1>
-  <p class="result-summary">Save any TVmaze result to your personal watchlist.</p>
+  <p class="result-summary">Save any show to your personal watchlist.</p>
   <form method="post" class="auth-form">
     {% csrf_token %}
     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}

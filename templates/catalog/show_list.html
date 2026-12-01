@@ -3,7 +3,7 @@
 {% block content %}
 <section class="catalog-page vault-page">
   <div class="vault-page-intro"><p class="eyebrow">THE CATALOG</p><h1>Discover your next show.</h1><p>Search the WatchVault catalog and find your next series.</p></div>
-  <div class="catalog-search-cta"><div><b>Quick search</b><span>Search WatchVault and TVmaze without leaving this page.</span></div><button class="button vault-button" type="button" data-search-open>Search TV shows</button></div>
+  <div class="catalog-search-cta"><div><b>Quick search</b><span>Search the WatchVault catalog without leaving this page.</span></div><button class="button vault-button" type="button" data-search-open>Search TV shows</button></div>
   {% if query %}<p class="result-summary">Results for “{{ query }}”</p>{% endif %}
   {% if shows %}
     {% if query %}<h2 class="results-heading">In WatchVault</h2>{% endif %}
@@ -11,10 +11,10 @@
   {% endif %}
   {% if external_results %}
     <section class="external-results" aria-labelledby="tvmaze-results">
-      <h2 id="tvmaze-results" class="results-heading">More matches from TVmaze</h2>
+      <h2 id="tvmaze-results" class="results-heading">More matches</h2>
       <div class="show-grid">{% for show in external_results %}<article class="show-card">{% if show.poster_url %}<img src="{{ show.poster_url }}" alt="Poster for {{ show.title }}">{% endif %}<div class="card-body"><h2>{{ show.title }}</h2><p class="card-genres">{{ show.genres|join:" · " }}</p>{% if show.rating %}<p class="rating">★ {{ show.rating }}/10</p>{% endif %}</div></article>{% endfor %}</div>
     </section>
   {% endif %}
-  {% if query and not shows and not external_results %}<p class="empty-state">No matching shows were found. Try a shorter title or a different spelling.</p>{% elif not query and not shows %}<p class="empty-state">The catalog is being prepared. Search by a show title to explore TVmaze.</p>{% endif %}
+  {% if query and not shows and not external_results %}<p class="empty-state">No matching shows were found. Try a shorter title or a different spelling.</p>{% elif not query and not shows %}<p class="empty-state">The catalog is being prepared. Search by a show title to explore WatchVault.</p>{% endif %}
 </section>
 {% endblock %}
