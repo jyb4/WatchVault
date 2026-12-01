@@ -1,6 +1,5 @@
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.mixins import LoginRequiredMixin
 import re
 from difflib import SequenceMatcher
@@ -13,13 +12,14 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from django.views.generic import DetailView, ListView
 from .models import SearchIndexEntry, Show, WatchlistItem
+from .forms import WatchVaultSignupForm
 from .tvmaze import fetch_show, fetch_show_episodes, search_shows as search_tvmaze_shows, upsert_show
 
 
 def signup(request):
     next_url = request.POST.get("next") or request.GET.get("next", "")
     if request.method == "POST":
-        form = UserCreationForm(request.POST)
+        form = WatchVaultSignupForm(request.POST)
         if form.is_valid():
             user = form.save()
             login(request, user)
@@ -27,7 +27,7 @@ def signup(request):
                 return redirect(next_url)
             return redirect("watchlist")
     else:
-        form = UserCreationForm()
+        form = WatchVaultSignupForm()
     return render(request, "registration/signup.html", {"form": form, "next": next_url})
 
 

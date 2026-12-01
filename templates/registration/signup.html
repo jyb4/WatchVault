@@ -1,16 +1,19 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Create an account | WatchVault{% endblock %}
 {% block content %}
 <section class="auth-page vault-page">
-  <p class="eyebrow">MEMBER ACCESS</p>
-  <h1>Create your WatchVault account</h1>
-  <p class="result-summary">Save any show to your personal watchlist.</p>
-  <form method="post" class="auth-form">
-    {% csrf_token %}
-    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-    {{ form.as_p }}
+  <div class="auth-intro"><p class="eyebrow">WATCHVAULT MEMBER</p><h1>Create your account.</h1><p>Keep your watchlist, episode progress, and next show in one place.</p><ul><li>Save shows for later</li><li>Track seasons and episodes</li><li>Pick up where you left off</li></ul></div>
+  <div class="auth-panel"><p class="auth-panel-kicker">JOIN FREE</p><h2>Start tracking</h2><p class="auth-panel-copy">No email required.</p>
+  <form method="post" class="auth-form" data-signup-form>
+    {% csrf_token %}{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="form-field"><label for="{{ form.username.id_for_label }}">Username</label>{{ form.username }}<small data-username-feedback>{{ form.username.help_text }}</small>{% for error in form.username.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>
+    <div class="form-field"><label for="{{ form.password1.id_for_label }}">Password</label>{{ form.password1 }}<small data-password-feedback>{{ form.password1.help_text }}</small>{% for error in form.password1.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>
+    <div class="form-field"><label for="{{ form.password2.id_for_label }}">Confirm password</label>{{ form.password2 }}<small data-confirm-feedback>{{ form.password2.help_text }}</small>{% for error in form.password2.errors %}<p class="field-error">{{ error }}</p>{% endfor %}</div>
     <button class="button vault-button" type="submit">Create account</button>
   </form>
-  <p>Already have an account? <a href="{% url 'login' %}?next={{ next|urlencode }}">Sign in</a>.</p>
+  <p class="auth-switch">Already have an account? <a href="{% url 'login' %}?next={{ next|urlencode }}">Sign in</a>.</p></div>
 </section>
+{% block scripts %}<script src="{% static 'js/signup-validation.js' %}" defer></script>{% endblock %}
 {% endblock %}
