@@ -14,7 +14,7 @@
 </head>
 <body class="streaming-shell">
   <header class="ref-header" data-header>
-    <details class="ref-menu"><summary aria-label="Open site menu"><span aria-hidden="true">☰</span></summary><nav><a href="{% url 'home' %}">Home</a><a href="{% url 'show-list' %}">TV Shows</a>{% if user.is_authenticated %}<a href="{% url 'watchlist' %}">My List</a><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>{% endif %}</nav></details>
+    <details class="ref-menu"><summary aria-label="Open site menu"><span aria-hidden="true">☰</span></summary><nav><a href="{% url 'home' %}">Home</a><a href="{% url 'show-list' %}">TV Shows</a>{% if user.is_authenticated %}<a href="{% url 'watchlist' %}">My List</a><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>{% else %}<a href="{% url 'login' %}">Sign in</a><a href="{% url 'signup' %}">Join free</a>{% endif %}</nav></details>
     <a class="ref-brand" href="{% url 'home' %}">Watch<span>Vault</span><small>TV</small></a>
     <button class="ref-search" type="button" data-search-open><span aria-hidden="true">⌕</span><span>Search TV shows...</span><kbd>Ctrl</kbd><kbd>S</kbd></button>
     <div class="ref-account">{% if user.is_authenticated %}<a class="profile-link" href="{% url 'watchlist' %}"><span aria-hidden="true">●</span> My List</a><form class="ref-logout" method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>{% else %}<a href="{% url 'login' %}">Sign in</a><a class="join-link" href="{% url 'signup' %}">Join free</a>{% endif %}</div>

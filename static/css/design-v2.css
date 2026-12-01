@@ -179,3 +179,14 @@ button, input, select { font:inherit; }
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { scroll-behavior:auto!important; transition-duration:.01ms!important; animation-duration:.01ms!important; }
 }
+
+/* Keep account access unmistakable on phones. */
+@media (max-width:720px) {
+  .ref-account .ref-logout { display:block; }
+  .ref-logout button { min-height:40px; padding:.45rem .55rem; border:1px solid var(--line); background:var(--slate-900); color:var(--muted-strong); font-size:.72rem; }
+  .ref-account > a[href*="/accounts/login/"] { display:inline-flex!important; min-height:40px; align-items:center; padding:.45rem .55rem; border:1px solid var(--line); border-radius:9px; background:var(--slate-900); color:var(--muted-strong); font-size:.72rem; }
+  .ref-account > a[href*="/accounts/signup/"] { display:none!important; }
+  .hero-artwork { display:none; }
+  .hero-copy { width:100%; }
+  .reference-hero h1, .hero-copy > p:not(.hero-kicker) { max-width:100%; }
+}
