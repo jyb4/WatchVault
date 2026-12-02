@@ -25,7 +25,7 @@
         <div><p class="eyebrow">QUICK PROGRESS SETUP</p><h3>Know the episode number, not the season?</h3><p>Enter the overall episode number and we’ll map it to this show’s season guide.</p></div>
         <label>Overall episode<input name="overall_episode" type="number" min="1" max="{{ episode_total }}" inputmode="numeric" placeholder="e.g. 300" required></label>
         <p class="overall-episode-preview" data-overall-episode-preview aria-live="polite">Enter a number to preview the match.</p>
-        <div class="overall-episode-actions"><button type="submit" name="mode" value="current">Start this episode</button><button type="submit" name="mode" value="watched" class="button secondary">I finished this episode</button></div>
+        <div class="overall-episode-actions"><button type="submit" name="mode" value="current">Set as current episode</button><button type="submit" name="mode" value="watched" class="button secondary">Mark watched &amp; continue</button></div>
       </form>
     {% endif %}
     <div class="episode-group-picker">
