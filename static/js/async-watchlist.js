@@ -36,6 +36,9 @@
   };
 
   const updateEpisodeButtons = (data) => {
+    document.querySelectorAll(".episode-card.is-overall-target").forEach((card) => {
+      card.classList.remove("is-overall-target");
+    });
     document.querySelectorAll("[data-watchlist-action='episode-set']").forEach((form) => {
       const season = Number(form.querySelector("[name='season']")?.value);
       const episode = Number(form.querySelector("[name='episode']")?.value);
