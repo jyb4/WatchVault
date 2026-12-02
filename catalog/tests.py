@@ -287,6 +287,17 @@ class CatalogVisibilityTests(TestCase):
         self.assertEqual(response.json()["results"][0]["title"], "The Flash")
         tvmaze_search.assert_not_called()
 
+    def test_empty_local_search_returns_curated_trending_titles(self):
+        Show.objects.create(title="Alphabetical News", slug="alphabetical-news", status=Show.Status.PUBLISHED)
+        Show.objects.create(
+            title="Curated Series", slug="curated-series", status=Show.Status.PUBLISHED,
+            homepage_trending=True, editorial_priority=20,
+        )
+
+        response = self.client.get(reverse("local-search"))
+
+        self.assertEqual([result["title"] for result in response.json()["results"]], ["Curated Series"])
+
     def test_local_search_uses_popular_title_index_for_prefixes(self):
         SearchIndexEntry.objects.create(
             source_name="TVmaze", source_id="13", title="The Flash",

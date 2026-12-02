@@ -107,7 +107,15 @@ def local_search(request):
     local_shows = Show.objects.filter(status=Show.Status.PUBLISHED)
     if query:
         local_shows = local_shows.filter(Q(title__icontains=query)).distinct()
-    local_shows = local_shows.order_by("-external_rating", "title")[:8]
+        local_shows = local_shows.order_by("-external_rating", "title")[:8]
+    else:
+        curated_shows = local_shows.filter(homepage_trending=True).order_by(
+            "-editorial_priority", F("external_rating").desc(nulls_last=True), "title"
+        )
+        local_shows = curated_shows if curated_shows.exists() else local_shows.filter(
+            featured_on_home=True
+        ).order_by("-editorial_priority", F("external_rating").desc(nulls_last=True), "title")
+        local_shows = local_shows[:8]
     ranked_results = [
         (_search_result(show), _match_score(show.title, query, show.external_rating))
         for show in local_shows
@@ -124,7 +132,7 @@ def local_search(request):
             if _index_match_score(entry, query)
         ]
     else:
-        index_entries = index_entries.order_by("-popularity_boost", "-external_rating", "title")[:8]
+        index_entries = []
     for entry in index_entries:
         if (entry.source_name, entry.source_id) not in imported_source_ids:
             ranked_results.append((

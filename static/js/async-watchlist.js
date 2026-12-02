@@ -89,9 +89,11 @@
       button.disabled = true;
       button.textContent = "Saving…";
       try {
+        const formData = new FormData(form);
+        if (button.name) formData.append(button.name, button.value);
         const response = await fetch(form.action, {
           method: "POST",
-          body: new FormData(form),
+          body: formData,
           credentials: "same-origin",
           headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
         });
