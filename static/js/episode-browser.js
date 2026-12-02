@@ -26,15 +26,25 @@
     if (!overallForm) return;
     const input = overallForm.querySelector("[name='overall_episode']");
     const preview = overallForm.querySelector("[data-overall-episode-preview]");
+    let jumpTimer;
     const updatePreview = () => {
       const overallNumber = Number(input.value);
       const episode = browser.querySelector(`[data-overall-episode='${overallNumber}']`);
+      window.clearTimeout(jumpTimer);
+      browser.querySelectorAll(".episode-card.is-overall-target").forEach((card) => {
+        card.classList.remove("is-overall-target");
+      });
       if (!overallNumber) {
         preview.textContent = "Enter a number to preview the match.";
       } else if (!episode) {
         preview.textContent = "That episode number is not available in this guide.";
       } else {
         preview.textContent = `Episode ${overallNumber} → Season ${episode.dataset.season}, Episode ${episode.dataset.episode}: ${episode.dataset.episodeTitle}`;
+        episode.classList.add("is-overall-target");
+        jumpTimer = window.setTimeout(() => {
+          activate(episode.dataset.season);
+          episode.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 180);
       }
     };
     input.addEventListener("input", updatePreview);
