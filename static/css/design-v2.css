@@ -190,3 +190,15 @@ button, input, select { font:inherit; }
   .hero-copy { width:100%; }
   .reference-hero h1, .hero-copy > p:not(.hero-kicker) { max-width:100%; }
 }
+
+/* Show links should look like cards, not underlined text. */
+.ref-poster-card, .ref-poster-card *, .home-show-card a, .home-show-card a *, .ref-trending-card, .ref-trending-card *, .show-card, .show-card *, .catalog-card-grid a, .catalog-card-grid a * { text-decoration:none!important; }
+
+@media (max-width:480px) {
+  .ref-poster-viewport { grid-auto-columns:calc((100% - .65rem)/2.65); }
+  .ref-poster-grid, .catalog-card-grid, .external-results .show-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .ref-poster-body, .home-card-body { min-height:64px; padding:.5rem; }
+  .ref-poster-body b, .home-card-body b { font-size:.72rem; }
+  .ref-poster-body small, .home-card-body small { font-size:.58rem; }
+  .rating-badge, .ref-poster-rating { top:.32rem; left:.32rem; padding:.18rem .3rem; font-size:.58rem; }
+}
