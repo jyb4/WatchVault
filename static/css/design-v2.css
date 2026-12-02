@@ -153,6 +153,18 @@ button, input, select { font:inherit; }
   .up-next-copy form button, .up-next-choose { min-height:42px; }
   .catalog-search-cta .vault-button { width:100%; min-height:46px; }
   .detail-progress-summary { align-items:flex-start; padding:.9rem; line-height:1.45; }
+  .show-detail { position:relative; display:flex; width:100%; min-height:0; box-sizing:border-box; flex-direction:column; align-items:center; gap:1.35rem; margin:0; padding:4.5rem 1.2rem 2.25rem; overflow:hidden; text-align:center; }
+  .show-detail::before { position:absolute; z-index:-2; inset:0 0 auto; height:285px; background:linear-gradient(180deg,rgba(4,6,10,.2),var(--slate-950) 94%),var(--mobile-show-backdrop) center 25%/cover no-repeat; content:""; filter:blur(1px); opacity:.7; }
+  .show-detail::after { position:absolute; z-index:-1; inset:0; background:linear-gradient(180deg,transparent 12rem,var(--slate-950) 20rem); content:""; }
+  .show-detail .detail-art { width:min(62vw,250px); margin:0; border-radius:12px; box-shadow:0 18px 45px rgba(0,0,0,.5); }
+  .show-detail .detail-copy { width:min(100%,38rem); padding:0; }
+  .show-detail .detail-copy .eyebrow { display:none; }
+  .show-detail .detail-copy h1 { margin:.1rem 0 .8rem; font-size:clamp(1.55rem,7.5vw,2.35rem); letter-spacing:-.045em; }
+  .show-detail .detail-rating { margin:.4rem 0 .8rem; }
+  .show-detail .detail-synopsis { max-width:33rem; margin:0 auto; font-size:.93rem; line-height:1.65; }
+  .show-detail .detail-genres { justify-content:center; }
+  .show-detail .detail-progress-summary { justify-content:center; text-align:left; }
+  .show-detail .button.vault-button { min-height:46px; margin-top:1.15rem; }
   .episode-group-picker { width:100%; }
   .episode-card { scroll-margin-top:76px; }
   .episode-action button, .episode-action a { min-height:44px; }
@@ -174,7 +186,8 @@ button, input, select { font:inherit; }
   .reference-hero h1 { max-width:100%; font-size:2.25rem; }
   .hero-copy > p:not(.hero-kicker) { max-width:100%; }
   .ref-poster-viewport { grid-auto-columns:70vw; }
-  .show-detail { grid-template-columns:80px minmax(0,1fr); }
+  .show-detail { padding-inline:1rem; }
+  .show-detail .detail-art { width:min(67vw,225px); }
 }
 
 @media (prefers-reduced-motion:reduce) {

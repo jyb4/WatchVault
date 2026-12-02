@@ -2,7 +2,7 @@
 {% load static %}
 {% block title %}{{ show.title }} | WatchVault{% endblock %}
 {% block content %}
-<article class="show-detail vault-detail vault-page">
+<article class="show-detail vault-detail vault-page"{% if show.poster_url %} style="--mobile-show-backdrop:url('{{ show.poster_url }}')"{% endif %}>
   <div class="detail-art">{% if show.poster_url %}<img src="{{ show.poster_url }}" alt="Poster for {{ show.title }}">{% else %}<span>{{ show.title|slice:":1" }}</span>{% endif %}</div>
   <div class="detail-copy"><p class="eyebrow">SHOW PROFILE</p><h1>{{ show.title }}</h1>
   <p class="detail-rating">★ {% if show.external_rating %}{{ show.external_rating }}/10{% else %}N/A{% endif %}</p>

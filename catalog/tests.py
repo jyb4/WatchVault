@@ -244,7 +244,7 @@ class CatalogVisibilityTests(TestCase):
         response = self.client.get(reverse("home"))
 
         self.assertContains(response, "Continue Watching")
-        self.assertContains(response, "S3 · E5")
+        self.assertContains(response, "S3 · Ep5 - Overall Ep:5")
         self.assertContains(response, "Remove Newer Progress from my watchlist")
         self.assertEqual(
             [item.show.title for item in response.context["continue_watching_items"]],
