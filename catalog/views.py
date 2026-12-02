@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from django.views.generic import DetailView, ListView
-from .models import SearchIndexEntry, Show, WatchlistItem
+from .models import AnimeArc, SearchIndexEntry, Show, WatchlistItem
 from .forms import WatchVaultSignupForm
 from .tvmaze import fetch_show, fetch_show_episodes, search_shows as search_tvmaze_shows, upsert_show
 
@@ -101,12 +101,48 @@ def _index_match_score(entry, query):
     )
 
 
-def _episode_group_label(episodes):
-    """Describe TVmaze's year-based episode groups accurately."""
-    groups = {entry["season"] for entry in episodes}
-    if groups and all(1900 <= group <= timezone.localdate().year + 1 for group in groups):
-        return "Year"
-    return "Season"
+def _episode_groups(show, episodes):
+    """Attach reader-friendly guide labels and return the guide's visible groups."""
+    for overall_number, entry in enumerate(
+        sorted(episodes, key=lambda entry: (entry["season"], entry["number"])), start=1
+    ):
+        entry["overall_number"] = overall_number
+    arcs = list(AnimeArc.objects.filter(show=show))
+    year_based = bool(episodes) and all(
+        1900 <= entry["season"] <= timezone.localdate().year + 1 for entry in episodes
+    )
+    ranges_by_season = {}
+    if year_based:
+        for entry in episodes:
+            start, end = ranges_by_season.get(entry["season"], (entry["overall_number"], entry["overall_number"]))
+            ranges_by_season[entry["season"]] = (min(start, entry["overall_number"]), max(end, entry["overall_number"]))
+
+    groups = []
+    groups_by_key = {}
+    for entry in episodes:
+        arc = next((arc for arc in arcs if entry["overall_number"] >= arc.episode_start and (
+            arc.episode_end is None or entry["overall_number"] <= arc.episode_end
+        )), None)
+        if arc:
+            key, label = f"arc-{arc.pk}", arc.title
+        elif year_based:
+            start, end = ranges_by_season[entry["season"]]
+            key, label = f"range-{entry['season']}", f"Episodes {start}–{end}"
+        else:
+            key, label = f"season-{entry['season']}", f"Season {entry['season']}"
+        entry["group_key"] = key
+        entry["group_label"] = label
+        if key not in groups_by_key:
+            groups_by_key[key] = {"key": key, "label": label, "episodes": []}
+            groups.append(groups_by_key[key])
+        groups_by_key[key]["episodes"].append(entry)
+    return groups
+
+
+def _episode_progress_label(show, episodes, season, episode):
+    _episode_groups(show, episodes)
+    matching_episode = next((entry for entry in episodes if entry["season"] == season and entry["number"] == episode), None)
+    return matching_episode["group_label"] if matching_episode else "Episode guide"
 
 
 def local_search(request):
@@ -217,8 +253,15 @@ class HomeView(ListView):
             return item
 
         episodes = fetch_show_episodes(show.source_id)
-        item.episode_group_label = _episode_group_label(episodes)
-        season_episodes = [entry for entry in episodes if entry["season"] == item.current_season]
+        episode_groups = _episode_groups(show, episodes)
+        active_group = next((group for group in episode_groups if any(
+            entry["season"] == item.current_season and entry["number"] == item.current_episode
+            for entry in group["episodes"]
+        )), None)
+        if active_group is None:
+            return item
+        item.episode_group_label = active_group["label"]
+        season_episodes = active_group["episodes"]
         selected_index = next((
             index for index, entry in enumerate(season_episodes)
             if entry["number"] == item.current_episode
@@ -329,13 +372,17 @@ class ShowDetailView(DetailView):
         if self.object.source_name == "TVmaze" and self.object.source_id:
             episodes = fetch_show_episodes(self.object.source_id)
         episodes.sort(key=lambda entry: (entry["season"], entry["number"]))
-        context["episode_group_label"] = _episode_group_label(episodes)
         for overall_number, episode in enumerate(episodes, start=1):
             episode["overall_number"] = overall_number
-        seasons = {}
-        for episode in episodes:
-            seasons.setdefault(episode["season"], []).append(episode)
-        context["episode_seasons"] = sorted(seasons.items())
+        context["episode_groups"] = _episode_groups(self.object, episodes)
+        context["episode_group_label"] = "Episode guide"
+        if context["watchlist_item"] and context["watchlist_item"].current_season:
+            context["episode_group_label"] = _episode_progress_label(
+                self.object,
+                episodes,
+                context["watchlist_item"].current_season,
+                context["watchlist_item"].current_episode,
+            )
         context["episode_total"] = len(episodes)
         return context
 
@@ -422,8 +469,15 @@ def _watchlist_response(request, show, action, item=None, episodes=None):
             "episode": item.current_episode,
         })
         if episodes and item.current_season and item.current_episode:
-            payload["episode_group_label"] = _episode_group_label(episodes)
-            season_episodes = [entry for entry in episodes if entry["season"] == item.current_season]
+            episode_groups = _episode_groups(show, episodes)
+            active_group = next((group for group in episode_groups if any(
+                entry["season"] == item.current_season and entry["number"] == item.current_episode
+                for entry in group["episodes"]
+            )), None)
+            if active_group is None:
+                return JsonResponse(payload)
+            payload["episode_group_label"] = active_group["label"]
+            season_episodes = active_group["episodes"]
             current_index = next((
                 index for index, entry in enumerate(season_episodes)
                 if entry["number"] == item.current_episode

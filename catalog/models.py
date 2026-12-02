@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.contrib.postgres.indexes import GinIndex
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 from django.urls import reverse
@@ -99,6 +100,27 @@ class SearchIndexEntry(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["source_name", "source_id"], name="unique_search_index_source")]
         indexes = [GinIndex(fields=["title"], name="search_index_title_trgm_idx", opclasses=["gin_trgm_ops"])]
+
+
+class AnimeArc(models.Model):
+    """Editor-curated anime grouping based on a show's overall episode numbers."""
+
+    show = models.ForeignKey(Show, on_delete=models.CASCADE, related_name="anime_arcs")
+    title = models.CharField(max_length=120)
+    episode_start = models.PositiveSmallIntegerField()
+    episode_end = models.PositiveSmallIntegerField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("episode_start", "title")
+        constraints = [models.UniqueConstraint(fields=("show", "title"), name="unique_anime_arc_title")]
+
+    def clean(self):
+        if self.episode_end is not None and self.episode_end < self.episode_start:
+            raise ValidationError("The final episode must not come before the first episode.")
+
+    def __str__(self):
+        end = self.episode_end or "current"
+        return f"{self.show}: {self.title} ({self.episode_start}–{end})"
 
 
 class WatchlistItem(models.Model):

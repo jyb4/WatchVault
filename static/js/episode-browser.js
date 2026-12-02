@@ -39,7 +39,7 @@
       } else if (!episode) {
         preview.textContent = "That episode number is not available in this guide.";
       } else {
-        preview.textContent = `Episode ${overallNumber} → ${episode.dataset.groupLabel} ${episode.dataset.season}, Episode ${episode.dataset.episode}: ${episode.dataset.episodeTitle}`;
+        preview.textContent = `Episode ${overallNumber} → ${episode.dataset.groupLabel}, Episode ${episode.dataset.episode}: ${episode.dataset.episodeTitle}`;
         episode.classList.add("is-overall-target");
         jumpTimer = window.setTimeout(() => {
           activate(episode.dataset.season);

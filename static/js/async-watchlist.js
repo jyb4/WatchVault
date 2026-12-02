@@ -31,7 +31,7 @@
     if (status) status.textContent = `In your list · ${data.status_display}`;
     if (current) {
       current.hidden = !data.season;
-      if (data.season) current.textContent = `Current: ${data.episode_group_label || "Season"} ${data.season} · E${data.episode}`;
+      if (data.season) current.textContent = `Current: ${data.episode_group_label || "Episode guide"} · E${data.episode}`;
     }
   };
 
@@ -72,7 +72,7 @@
     const count = card.querySelector("[data-watchlist-count]");
     const bar = card.querySelector("[data-watchlist-bar]");
     const button = form.querySelector("button");
-    if (heading) heading.textContent = `${data.episode_group_label || "Season"} ${data.season} · E${data.episode}${data.is_season_finale ? " · FINALE" : ""}`;
+    if (heading) heading.textContent = `${data.episode_group_label || "Episode guide"} · E${data.episode}${data.is_season_finale ? " · FINALE" : ""}`;
     if (next && data.episode_title) next.textContent = `Up next: “${data.episode_title}”`;
     if (count && data.season_episode_total) count.textContent = `${data.episode} / ${data.season_episode_total} eps`;
     if (bar) bar.style.width = `${data.progress_percent || 0}%`;

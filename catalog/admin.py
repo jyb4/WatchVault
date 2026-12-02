@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.admin import SimpleListFilter
 from django.utils import timezone
-from .models import Genre, Show, WatchlistItem
+from .models import AnimeArc, Genre, Show, WatchlistItem
 
 
 class EditorialReviewFilter(SimpleListFilter):
@@ -60,4 +60,12 @@ class ShowAdmin(admin.ModelAdmin):
 
 
 admin.site.register(Genre)
+@admin.register(AnimeArc)
+class AnimeArcAdmin(admin.ModelAdmin):
+    list_display = ("title", "show", "episode_start", "episode_end")
+    list_filter = ("show",)
+    search_fields = ("title", "show__title")
+    autocomplete_fields = ("show",)
+
+
 admin.site.register(WatchlistItem)

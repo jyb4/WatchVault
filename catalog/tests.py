@@ -6,7 +6,7 @@ from django.test import TestCase
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
-from .models import ExternalSearchCache, Genre, SearchIndexEntry, Show, WatchlistItem
+from .models import AnimeArc, ExternalSearchCache, Genre, SearchIndexEntry, Show, WatchlistItem
 from .tvmaze import search_shows
 
 
@@ -131,12 +131,12 @@ class CatalogVisibilityTests(TestCase):
 
         response = self.client.get(show.get_absolute_url())
 
-        self.assertContains(response, "Explore every season")
+        self.assertContains(response, "Explore the episode guide")
         self.assertContains(response, "Pilot")
         self.assertContains(response, "Sign in to track")
 
     @patch("catalog.views.fetch_show_episodes")
-    def test_show_detail_labels_calendar_year_episode_groups_as_years(self, fetch_show_episodes):
+    def test_show_detail_uses_episode_ranges_for_calendar_year_groups(self, fetch_show_episodes):
         show = Show.objects.create(
             title="Long Running Guide", slug="long-running-guide", status=Show.Status.PUBLISHED,
             source_name="TVmaze", source_id="4011",
@@ -148,9 +148,25 @@ class CatalogVisibilityTests(TestCase):
 
         response = self.client.get(show.get_absolute_url())
 
-        self.assertContains(response, "Explore every year")
-        self.assertContains(response, "Year 2007")
-        self.assertNotContains(response, "Season 2007")
+        self.assertContains(response, "Episodes 1–1")
+        self.assertNotContains(response, "Year 2007")
+
+    @patch("catalog.views.fetch_show_episodes")
+    def test_show_detail_prefers_a_curated_anime_saga_label(self, fetch_show_episodes):
+        show = Show.objects.create(
+            title="Arc Guide", slug="arc-guide", status=Show.Status.PUBLISHED,
+            source_name="TVmaze", source_id="4012",
+        )
+        AnimeArc.objects.create(show=show, title="Egghead Saga", episode_start=1)
+        fetch_show_episodes.return_value = [{
+            "season": 2025, "number": 10, "title": "Arrival", "summary": "",
+            "airdate": "2025-01-01", "runtime": 24, "image_url": "",
+        }]
+
+        response = self.client.get(show.get_absolute_url())
+
+        self.assertContains(response, "Egghead Saga")
+        self.assertNotContains(response, "Year 2025")
 
     @patch("catalog.views.fetch_show_episodes")
     def test_member_can_set_progress_from_a_verified_episode(self, fetch_show_episodes):
