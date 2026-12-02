@@ -1,26 +1,12 @@
 (() => {
   document.querySelectorAll("[data-episode-browser]").forEach((browser) => {
-    const tabs = browser.querySelectorAll("[data-season-tab]");
     const panels = browser.querySelectorAll("[data-season-panel]");
-    const activate = (season) => {
-      tabs.forEach((tab) => {
-        const active = tab.dataset.seasonTab === season;
-        tab.setAttribute("aria-selected", String(active));
-        tab.tabIndex = active ? 0 : -1;
-      });
-      panels.forEach((panel) => { panel.hidden = panel.dataset.seasonPanel !== season; });
+    const picker = browser.querySelector("[data-episode-group-picker]");
+    const activate = (group) => {
+      panels.forEach((panel) => { panel.hidden = panel.dataset.seasonPanel !== group; });
+      if (picker) picker.value = group;
     };
-    tabs.forEach((tab) => {
-      tab.addEventListener("click", () => activate(tab.dataset.seasonTab));
-      tab.addEventListener("keydown", (event) => {
-        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-        event.preventDefault();
-        const index = Array.from(tabs).indexOf(tab);
-        const next = (index + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
-        tabs[next].focus();
-        activate(tabs[next].dataset.seasonTab);
-      });
-    });
+    picker?.addEventListener("change", () => activate(picker.value));
 
     const overallForm = browser.querySelector("[data-overall-episode-form]");
     if (!overallForm) return;
@@ -42,7 +28,7 @@
         preview.textContent = `Episode ${overallNumber} → ${episode.dataset.groupLabel}, Episode ${episode.dataset.episode}: ${episode.dataset.episodeTitle}`;
         episode.classList.add("is-overall-target");
         jumpTimer = window.setTimeout(() => {
-          activate(episode.dataset.season);
+          activate(episode.dataset.episodeGroup);
           episode.scrollIntoView({ behavior: "smooth", block: "center" });
         }, 180);
       }

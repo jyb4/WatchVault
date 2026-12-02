@@ -375,6 +375,10 @@ class ShowDetailView(DetailView):
         for overall_number, episode in enumerate(episodes, start=1):
             episode["overall_number"] = overall_number
         context["episode_groups"] = _episode_groups(self.object, episodes)
+        context["episode_group_picker_label"] = (
+            "Story arc" if any(group["key"].startswith("arc-") for group in context["episode_groups"])
+            else "Season"
+        )
         context["episode_group_label"] = "Episode guide"
         if context["watchlist_item"] and context["watchlist_item"].current_season:
             context["episode_group_label"] = _episode_progress_label(
