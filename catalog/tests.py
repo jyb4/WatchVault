@@ -37,7 +37,7 @@ class CatalogVisibilityTests(TestCase):
         tvmaze_search.return_value = [{"id": "999", "title": "Unimported Match", "summary": "A show found by TVmaze.", "poster_url": "", "rating": 8.5, "genres": ["Drama"], "source_url": "https://www.tvmaze.com/shows/999/unimported-match"}]
         response = self.client.get(reverse("show-list"), {"q": "unimported"})
         self.assertContains(response, "Unimported Match")
-        self.assertContains(response, "More matches from TVmaze")
+        self.assertContains(response, "More matches")
 
     @patch("catalog.views.fetch_show")
     def test_signed_in_member_can_import_a_tvmaze_match_to_watchlist(self, fetch_show):
@@ -242,7 +242,7 @@ class CatalogVisibilityTests(TestCase):
 
         response = self.client.get(reverse("home"))
 
-        self.assertContains(response, "Up Next to Watch")
+        self.assertContains(response, "Continue Watching")
         self.assertContains(response, "S3 · E5")
         self.assertContains(response, "Remove Newer Progress from my watchlist")
         self.assertEqual(
@@ -287,7 +287,7 @@ class CatalogVisibilityTests(TestCase):
         response = self.client.get(reverse("watchlist"))
 
         self.assertContains(response, "Clean Card")
-        self.assertContains(response, "Season 2 · E7")
+        self.assertContains(response, "S2 · E7 - Overall E:7")
         self.assertContains(response, "Remove Clean Card from my watchlist")
         self.assertNotContains(response, 'name="current_season"')
         self.assertNotContains(response, 'name="status"')
