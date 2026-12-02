@@ -211,11 +211,13 @@ class HomeView(ListView):
         item.season_episode_total = 0
         item.progress_percent = 0
         item.is_season_finale = False
+        item.episode_group_label = "Season"
         show = item.show
         if not (show.source_name == "TVmaze" and show.source_id and item.current_season and item.current_episode):
             return item
 
         episodes = fetch_show_episodes(show.source_id)
+        item.episode_group_label = _episode_group_label(episodes)
         season_episodes = [entry for entry in episodes if entry["season"] == item.current_season]
         selected_index = next((
             index for index, entry in enumerate(season_episodes)

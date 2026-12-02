@@ -72,7 +72,7 @@
     const count = card.querySelector("[data-watchlist-count]");
     const bar = card.querySelector("[data-watchlist-bar]");
     const button = form.querySelector("button");
-    if (heading) heading.textContent = `S${data.season} · E${data.episode}${data.is_season_finale ? " · FINALE" : ""}`;
+    if (heading) heading.textContent = `${data.episode_group_label || "Season"} ${data.season} · E${data.episode}${data.is_season_finale ? " · FINALE" : ""}`;
     if (next && data.episode_title) next.textContent = `Up next: “${data.episode_title}”`;
     if (count && data.season_episode_total) count.textContent = `${data.episode} / ${data.season_episode_total} eps`;
     if (bar) bar.style.width = `${data.progress_percent || 0}%`;
