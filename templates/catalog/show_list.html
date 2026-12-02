@@ -12,7 +12,7 @@
   {% if external_results %}
     <section class="external-results" aria-labelledby="tvmaze-results">
       <h2 id="tvmaze-results" class="results-heading">More matches</h2>
-      <div class="show-grid">{% for show in external_results %}<article class="show-card">{% if show.poster_url %}<img src="{{ show.poster_url }}" alt="Poster for {{ show.title }}">{% endif %}<div class="card-body"><h2>{{ show.title }}</h2><p class="card-genres">{{ show.genres|join:" · " }}</p>{% if show.rating %}<p class="rating">★ {{ show.rating }}/10</p>{% endif %}</div></article>{% endfor %}</div>
+      <div class="show-grid">{% for show in external_results %}<a class="show-card" href="{% url 'source-show' show.id %}">{% if show.poster_url %}<img src="{{ show.poster_url }}" alt="Poster for {{ show.title }}">{% endif %}<div class="card-body"><h2>{{ show.title }}</h2><p class="card-genres">{{ show.genres|join:" · " }}</p>{% if show.rating %}<p class="rating">★ {{ show.rating }}/10</p>{% endif %}</div></a>{% endfor %}</div>
     </section>
   {% endif %}
   {% if query and not shows and not external_results %}<p class="empty-state">No matching shows were found. Try a shorter title or a different spelling.</p>{% elif not query and not shows %}<p class="empty-state">The catalog is being prepared. Search by a show title to explore WatchVault.</p>{% endif %}

@@ -279,8 +279,8 @@ class CatalogVisibilityTests(TestCase):
         response = self.client.get(reverse("external-search"), {"q": "flash"})
 
         self.assertEqual(response.json()["results"], [{
-            "title": "Flashpoint", "meta": "TVmaze match", "poster": "",
-            "url": "https://example.com/flashpoint", "source": "TVmaze",
+            "title": "Flashpoint", "meta": "TV show", "poster": "",
+            "url": reverse("source-show", args=[2]), "source": "WatchVault",
         }])
 
     @patch("catalog.views.search_tvmaze_shows")

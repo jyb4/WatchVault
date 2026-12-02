@@ -7,6 +7,7 @@ from difflib import SequenceMatcher
 from django.db.models import F, Q
 from django.http import HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
@@ -86,10 +87,10 @@ def _match_score(title, query, rating=0, popularity_boost=0, weight=0):
 def _index_result(entry):
     return {
         "title": entry.title,
-        "meta": "TVmaze match",
+        "meta": "TV show",
         "poster": entry.poster_url,
-        "url": entry.source_url,
-        "source": "TVmaze",
+        "url": reverse("source-show", args=[int(entry.source_id)]),
+        "source": "WatchVault",
     }
 
 
@@ -162,8 +163,8 @@ def external_search(request):
     ranked_matches = [(show, score) for show, score in ranked_matches if score]
     ranked_matches.sort(key=lambda candidate: candidate[1], reverse=True)
     results = [{
-        "title": show["title"], "meta": "TVmaze match", "poster": show["poster_url"],
-        "url": show["source_url"], "source": "TVmaze",
+        "title": show["title"], "meta": "TV show", "poster": show["poster_url"],
+        "url": reverse("source-show", args=[int(show["id"])]), "source": "WatchVault",
     } for show, _score in ranked_matches]
     return JsonResponse({"query": query, "results": results[:8]})
 
@@ -302,6 +303,24 @@ class ShowDetailView(DetailView):
             seasons.setdefault(episode["season"], []).append(episode)
         context["episode_seasons"] = sorted(seasons.items())
         return context
+
+
+def show_from_source(request, source_id):
+    """Open a searched TV show inside WatchVault instead of leaving the site."""
+    existing_show = Show.objects.filter(
+        source_name="TVmaze",
+        source_id=str(source_id),
+        status=Show.Status.PUBLISHED,
+    ).first()
+    if existing_show:
+        return redirect(existing_show)
+
+    show_data = fetch_show(source_id)
+    if show_data is None:
+        return redirect("show-list")
+
+    show, _created = upsert_show(show_data, publish=True)
+    return redirect(show)
 
 
 class WatchlistView(LoginRequiredMixin, ListView):
