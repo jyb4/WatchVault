@@ -39,7 +39,7 @@ class ShowAdmin(admin.ModelAdmin):
     readonly_fields = ("editorial_reviewed_at",)
     actions = ("mark_reviewed", "return_to_review_queue")
     fieldsets = (
-        ("Show information", {"fields": ("title", "slug", "synopsis", "poster_url", "premiered_on", "external_rating", "network", "genres")}),
+        ("Show information", {"fields": ("title", "slug", "synopsis", "poster_url", "card_poster_url", "premiered_on", "external_rating", "network", "genres")}),
         ("Publishing", {"fields": ("status", "featured_on_home", "homepage_trending", "homepage_fresh", "editorial_priority", "editorial_reviewed_at")}),
         ("TVmaze source", {"fields": ("source_name", "source_id", "source_url", "import_updated_at")}),
     )

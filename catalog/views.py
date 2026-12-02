@@ -36,7 +36,7 @@ def _search_result(show):
     return {
         "title": show.title,
         "meta": f"TV · {show.premiered_on.year}" if show.premiered_on else "TV series",
-        "poster": show.poster_url,
+        "poster": show.card_poster_url or show.poster_url,
         "url": show.get_absolute_url(),
         "source": "WatchVault",
     }

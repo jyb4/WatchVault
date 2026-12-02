@@ -25,6 +25,10 @@ class Show(models.Model):
     slug = models.SlugField(unique=True)
     synopsis = models.TextField(blank=True)
     poster_url = models.URLField(blank=True)
+    card_poster_url = models.URLField(
+        blank=True,
+        help_text="Smaller TVmaze artwork used in compact cards and rails.",
+    )
     premiered_on = models.DateField(null=True, blank=True)
     external_rating = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
     network = models.CharField(max_length=120, blank=True)

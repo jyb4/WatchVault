@@ -73,6 +73,7 @@ class Command(BaseCommand):
             "slug": self.unique_slug(data["name"], source_id),
             "synopsis": plain_text(data.get("summary")),
             "poster_url": image.get("original") or image.get("medium", ""),
+            "card_poster_url": image.get("medium") or image.get("original", ""),
             "premiered_on": premiered_on,
             "external_rating": (data.get("rating") or {}).get("average"),
             "network": network,
