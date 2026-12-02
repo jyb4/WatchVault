@@ -223,7 +223,13 @@ class HomeView(ListView):
             "-editorial_priority", F("external_rating").desc(nulls_last=True), "title"
         )
         context["trending"] = trending[:10] if trending.exists() else shows[:10]
-        top_rated = list(homepage_ready.order_by(F("external_rating").desc(nulls_last=True), "title")[:15])
+        curated_top_rated = list(homepage_ready.filter(featured_on_home=True).order_by(
+            "-editorial_priority", F("external_rating").desc(nulls_last=True), "title"
+        )[:15])
+        remaining_top_rated = homepage_ready.exclude(pk__in=[show.pk for show in curated_top_rated]).order_by(
+            F("external_rating").desc(nulls_last=True), "title"
+        )[:max(0, 15 - len(curated_top_rated))]
+        top_rated = curated_top_rated + list(remaining_top_rated)
         context["top_rated"] = top_rated
         pinned_fresh = list(homepage_ready.filter(homepage_fresh=True).order_by(
             "-editorial_priority", "-import_updated_at", "title"
