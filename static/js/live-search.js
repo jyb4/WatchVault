@@ -26,7 +26,7 @@
       if (item.source === "TVmaze") { link.target = "_blank"; link.rel = "noopener noreferrer"; }
       const rank = document.createElement("b"); rank.textContent = String(index + 1).padStart(2, "0");
       const image = document.createElement("img"); image.src = item.poster || ""; image.alt = item.poster ? `Poster for ${item.title}` : ""; image.loading = "lazy"; image.decoding = "async"; image.onerror = () => { image.removeAttribute("src"); image.alt = ""; };
-      const text = document.createElement("span"); const title = document.createElement("strong"); title.textContent = item.title; const meta = document.createElement("small"); meta.textContent = `${item.meta} · ${item.source}`; text.append(title, meta);
+      const text = document.createElement("span"); const title = document.createElement("strong"); title.textContent = item.title; const meta = document.createElement("small"); meta.textContent = item.meta; const source = document.createElement("small"); source.className = `live-result-source${item.source === "In WatchVault" ? " is-catalog" : ""}`; source.textContent = item.source; text.append(title, meta, source);
       const arrow = document.createElement("i"); arrow.textContent = "›"; link.append(rank, image, text, arrow); results.append(link);
     });
   };

@@ -38,7 +38,7 @@ def _search_result(show):
         "meta": f"TV · {show.premiered_on.year}" if show.premiered_on else "TV series",
         "poster": show.card_poster_url or show.poster_url,
         "url": show.get_absolute_url(),
-        "source": "WatchVault",
+        "source": "In WatchVault",
     }
 
 
@@ -90,7 +90,7 @@ def _index_result(entry):
         "meta": "TV show",
         "poster": entry.poster_url,
         "url": reverse("source-show", args=[int(entry.source_id)]),
-        "source": "WatchVault",
+        "source": "Available to add",
     }
 
 
@@ -152,7 +152,7 @@ def local_search(request):
         local_shows = local_shows[:8]
     ranked_results = [
         (_search_result(show), _match_score(show.title, query, show.external_rating))
-        for show in local_shows
+        for show in Show.objects.filter(status=Show.Status.PUBLISHED)
     ]
     imported_source_ids = {
         (show.source_name, show.source_id)
@@ -206,7 +206,7 @@ def external_search(request):
     ranked_matches.sort(key=lambda candidate: candidate[1], reverse=True)
     results = [{
         "title": show["title"], "meta": "TV show", "poster": show["poster_url"],
-        "url": reverse("source-show", args=[int(show["id"])]), "source": "WatchVault",
+        "url": reverse("source-show", args=[int(show["id"])]), "source": "Available to add",
     } for show, _score in ranked_matches]
     return JsonResponse({"query": query, "results": results[:8]})
 
@@ -219,7 +219,7 @@ class HomeView(ListView):
         return self._homepage_ready().filter(
             status=Show.Status.PUBLISHED,
             featured_on_home=True,
-        ).order_by("-editorial_priority", F("external_rating").desc(nulls_last=True), "title")[:17]
+        ).order_by("-editorial_priority", F("external_rating").desc(nulls_last=True), "title")[:5]
 
     @staticmethod
     def _homepage_ready():

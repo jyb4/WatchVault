@@ -11,7 +11,7 @@
   {% endif %}
   {% if external_results %}
     <section class="external-results" aria-labelledby="tvmaze-results">
-      <h2 id="tvmaze-results" class="results-heading">More matches</h2>
+      <h2 id="tvmaze-results" class="results-heading">Available to add</h2>
       <div class="show-grid">{% for show in external_results %}<a class="show-card" href="{% url 'source-show' show.id %}">{% if show.poster_url %}<img src="{{ show.poster_url }}" alt="Poster for {{ show.title }}">{% endif %}<div class="card-body"><h2>{{ show.title }}</h2><p class="card-genres">{{ show.genres|join:" · " }}</p>{% if show.rating %}<p class="rating">★ {{ show.rating }}/10</p>{% endif %}</div></a>{% endfor %}</div>
     </section>
   {% endif %}

@@ -37,7 +37,7 @@ class CatalogVisibilityTests(TestCase):
         tvmaze_search.return_value = [{"id": "999", "title": "Unimported Match", "summary": "A show found by TVmaze.", "poster_url": "", "rating": 8.5, "genres": ["Drama"], "source_url": "https://www.tvmaze.com/shows/999/unimported-match"}]
         response = self.client.get(reverse("show-list"), {"q": "unimported"})
         self.assertContains(response, "Unimported Match")
-        self.assertContains(response, "More matches")
+        self.assertContains(response, "Available to add")
 
     @patch("catalog.views.fetch_show")
     def test_signed_in_member_can_import_a_tvmaze_match_to_watchlist(self, fetch_show):
@@ -313,6 +313,31 @@ class CatalogVisibilityTests(TestCase):
         response = self.client.get(reverse("local-search"))
 
         self.assertEqual([result["title"] for result in response.json()["results"]], ["Curated Series"])
+        self.assertEqual(response.json()["results"][0]["source"], "In WatchVault")
+
+    def test_homepage_visible_rows_do_not_repeat_a_show(self):
+        for number in range(18):
+            Show.objects.create(
+                title=f"Homepage Show {number}", slug=f"homepage-show-{number}",
+                status=Show.Status.PUBLISHED, featured_on_home=True,
+                homepage_trending=5 <= number < 11,
+                homepage_fresh=number >= 11,
+                editorial_priority=18 - number,
+                poster_url=f"https://example.com/{number}.jpg", synopsis="A complete show.",
+            )
+
+        response = self.client.get(reverse("home"))
+
+        hero_ids = {show.pk for show in response.context["hero_slides"]}
+        latest_ids = {show.pk for show in response.context["recently_added"]}
+        trending_ids = {show.pk for show in response.context["trending"]}
+        top_rated_ids = {show.pk for show in response.context["top_rated"]}
+        self.assertFalse(hero_ids & latest_ids)
+        self.assertFalse(hero_ids & trending_ids)
+        self.assertFalse(hero_ids & top_rated_ids)
+        self.assertFalse(latest_ids & trending_ids)
+        self.assertFalse(latest_ids & top_rated_ids)
+        self.assertFalse(trending_ids & top_rated_ids)
 
     def test_local_search_uses_popular_title_index_for_prefixes(self):
         SearchIndexEntry.objects.create(
@@ -353,7 +378,7 @@ class CatalogVisibilityTests(TestCase):
 
         self.assertEqual(response.json()["results"], [{
             "title": "Flashpoint", "meta": "TV show", "poster": "",
-            "url": reverse("source-show", args=[2]), "source": "WatchVault",
+            "url": reverse("source-show", args=[2]), "source": "Available to add",
         }])
 
     @patch("catalog.views.search_tvmaze_shows")
