@@ -298,10 +298,14 @@ class ShowDetailView(DetailView):
         episodes = []
         if self.object.source_name == "TVmaze" and self.object.source_id:
             episodes = fetch_show_episodes(self.object.source_id)
+        episodes.sort(key=lambda entry: (entry["season"], entry["number"]))
+        for overall_number, episode in enumerate(episodes, start=1):
+            episode["overall_number"] = overall_number
         seasons = {}
         for episode in episodes:
             seasons.setdefault(episode["season"], []).append(episode)
         context["episode_seasons"] = sorted(seasons.items())
+        context["episode_total"] = len(episodes)
         return context
 
 
@@ -460,6 +464,51 @@ def set_episode_progress(request, slug):
     item.last_updated_at = timezone.now()
     item.save(update_fields=["status", "current_season", "current_episode", "current_episode_image_url", "last_updated_at"])
     return _watchlist_response(request, show, "episode-set", item, episodes)
+
+
+@login_required
+@require_POST
+def set_overall_episode_progress(request, slug):
+    """Map an overall episode number to TVmaze's season and episode numbering."""
+    show = get_object_or_404(Show, slug=slug, status=Show.Status.PUBLISHED)
+    try:
+        overall_episode = _progress_value(request, "overall_episode")
+    except ValueError as error:
+        return HttpResponseBadRequest(str(error))
+    mode = request.POST.get("mode", "").strip()
+    if overall_episode is None:
+        return HttpResponseBadRequest("Enter an overall episode number.")
+    if mode not in {"current", "watched"}:
+        return HttpResponseBadRequest("Choose whether you are starting or finished with that episode.")
+    if show.source_name != "TVmaze" or not show.source_id:
+        return HttpResponseBadRequest("Episode tracking is unavailable for this show.")
+
+    episodes = sorted(
+        fetch_show_episodes(show.source_id),
+        key=lambda entry: (entry["season"], entry["number"]),
+    )
+    if overall_episode > len(episodes):
+        return HttpResponseBadRequest(
+            f"This guide has {len(episodes)} numbered episodes. Choose a number within that range."
+        )
+
+    selected_index = overall_episode - 1
+    selected_episode = episodes[selected_index]
+    item, _created = WatchlistItem.objects.get_or_create(user=request.user, show=show)
+    if mode == "watched" and selected_index == len(episodes) - 1:
+        item.status = WatchlistItem.Status.COMPLETED
+        item.current_season = selected_episode["season"]
+        item.current_episode = selected_episode["number"]
+        item.current_episode_image_url = selected_episode["image_url"]
+    else:
+        current_episode = episodes[selected_index + 1] if mode == "watched" else selected_episode
+        item.status = WatchlistItem.Status.WATCHING
+        item.current_season = current_episode["season"]
+        item.current_episode = current_episode["number"]
+        item.current_episode_image_url = current_episode["image_url"]
+    item.last_updated_at = timezone.now()
+    item.save(update_fields=["status", "current_season", "current_episode", "current_episode_image_url", "last_updated_at"])
+    return _watchlist_response(request, show, "overall-episode-set", item, episodes)
 
 
 @login_required

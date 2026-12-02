@@ -16,8 +16,16 @@
   };
 
   const updateDetail = (data) => {
-    const summary = document.querySelector("[data-detail-progress]");
-    if (!summary) return;
+    let summary = document.querySelector("[data-detail-progress]");
+    if (!summary) {
+      const addForm = document.querySelector("form[data-watchlist-action='add']");
+      if (!addForm) return;
+      summary = document.createElement("div");
+      summary.className = "detail-progress-summary";
+      summary.dataset.detailProgress = "";
+      summary.innerHTML = `<span data-detail-status></span><strong data-detail-current></strong><a href="#episodes">Choose an episode</a>`;
+      addForm.replaceWith(summary);
+    }
     const status = summary.querySelector("[data-detail-status]");
     const current = summary.querySelector("[data-detail-current]");
     if (status) status.textContent = `In your list · ${data.status_display}`;
@@ -31,7 +39,7 @@
     document.querySelectorAll("[data-watchlist-action='episode-set']").forEach((form) => {
       const season = Number(form.querySelector("[name='season']")?.value);
       const episode = Number(form.querySelector("[name='episode']")?.value);
-      const current = season === data.season && episode === data.episode;
+      const current = data.status === "watching" && season === data.season && episode === data.episode;
       form.closest(".episode-card")?.classList.toggle("is-current", current);
       const button = form.querySelector("button");
       if (button) button.textContent = current ? "Current episode" : "Set as current";
@@ -115,6 +123,10 @@
           updateDetail(data);
           updateEpisodeButtons(data);
           announce("Current episode saved.");
+        } else if (action === "overall-episode-set") {
+          updateDetail(data);
+          updateEpisodeButtons(data);
+          announce("Overall episode mapped and saved.");
         } else if (action === "mark-watched") {
           updateTrackingCard(form, data);
         }

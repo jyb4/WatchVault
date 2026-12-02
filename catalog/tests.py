@@ -155,6 +155,52 @@ class CatalogVisibilityTests(TestCase):
         self.assertEqual((item.current_season, item.current_episode), (2, 6))
         self.assertEqual(item.current_episode_image_url, "https://example.com/chapter-six.jpg")
 
+    @patch("catalog.views.fetch_show_episodes")
+    def test_member_can_map_an_overall_episode_number_to_season_progress(self, fetch_show_episodes):
+        user = get_user_model().objects.create_user(username="overall-viewer", password="test-password")
+        show = Show.objects.create(
+            title="Overall Progress", slug="overall-progress", status=Show.Status.PUBLISHED,
+            source_name="TVmaze", source_id="4021",
+        )
+        fetch_show_episodes.return_value = [
+            {"season": 2, "number": 1, "title": "Third", "summary": "", "airdate": "", "runtime": None, "image_url": "https://example.com/three.jpg"},
+            {"season": 1, "number": 2, "title": "Second", "summary": "", "airdate": "", "runtime": None, "image_url": "https://example.com/two.jpg"},
+            {"season": 1, "number": 1, "title": "First", "summary": "", "airdate": "", "runtime": None, "image_url": "https://example.com/one.jpg"},
+        ]
+        self.client.force_login(user)
+
+        response = self.client.post(
+            reverse("watchlist-overall-episode-progress", args=[show.slug]),
+            {"overall_episode": "3", "mode": "current"},
+        )
+
+        self.assertRedirects(response, show.get_absolute_url())
+        item = WatchlistItem.objects.get(user=user, show=show)
+        self.assertEqual((item.current_season, item.current_episode), (2, 1))
+        self.assertEqual(item.status, WatchlistItem.Status.WATCHING)
+
+    @patch("catalog.views.fetch_show_episodes")
+    def test_finished_overall_episode_advances_to_the_next_numbered_episode(self, fetch_show_episodes):
+        user = get_user_model().objects.create_user(username="overall-finisher", password="test-password")
+        show = Show.objects.create(
+            title="Finished Overall", slug="finished-overall", status=Show.Status.PUBLISHED,
+            source_name="TVmaze", source_id="4022",
+        )
+        fetch_show_episodes.return_value = [
+            {"season": 1, "number": 1, "title": "First", "summary": "", "airdate": "", "runtime": None, "image_url": "https://example.com/one.jpg"},
+            {"season": 2, "number": 1, "title": "Second", "summary": "", "airdate": "", "runtime": None, "image_url": "https://example.com/two.jpg"},
+        ]
+        self.client.force_login(user)
+
+        response = self.client.post(
+            reverse("watchlist-overall-episode-progress", args=[show.slug]),
+            {"overall_episode": "1", "mode": "watched"},
+        )
+
+        self.assertRedirects(response, show.get_absolute_url())
+        item = WatchlistItem.objects.get(user=user, show=show)
+        self.assertEqual((item.current_season, item.current_episode), (2, 1))
+
     @patch("catalog.views.fetch_show_episodes", return_value=[])
     def test_episode_progress_rejects_an_episode_not_returned_by_tvmaze(self, _episodes):
         user = get_user_model().objects.create_user(username="episode-validator", password="test-password")

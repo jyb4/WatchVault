@@ -21,5 +21,22 @@
         activate(tabs[next].dataset.seasonTab);
       });
     });
+
+    const overallForm = browser.querySelector("[data-overall-episode-form]");
+    if (!overallForm) return;
+    const input = overallForm.querySelector("[name='overall_episode']");
+    const preview = overallForm.querySelector("[data-overall-episode-preview]");
+    const updatePreview = () => {
+      const overallNumber = Number(input.value);
+      const episode = browser.querySelector(`[data-overall-episode='${overallNumber}']`);
+      if (!overallNumber) {
+        preview.textContent = "Enter a number to preview the match.";
+      } else if (!episode) {
+        preview.textContent = "That episode number is not available in this guide.";
+      } else {
+        preview.textContent = `Episode ${overallNumber} → Season ${episode.dataset.season}, Episode ${episode.dataset.episode}: ${episode.dataset.episodeTitle}`;
+      }
+    };
+    input.addEventListener("input", updatePreview);
   });
 })();
