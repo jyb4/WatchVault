@@ -40,7 +40,10 @@
       const season = Number(form.querySelector("[name='season']")?.value);
       const episode = Number(form.querySelector("[name='episode']")?.value);
       const current = data.status === "watching" && season === data.season && episode === data.episode;
-      form.closest(".episode-card")?.classList.toggle("is-current", current);
+      const card = form.closest(".episode-card");
+      card?.classList.toggle("is-current", current);
+      const currentLabel = card?.querySelector("[data-episode-current-label]");
+      if (currentLabel) currentLabel.hidden = !current;
       const button = form.querySelector("button");
       if (button) button.textContent = current ? "Current episode" : "Set as current";
     });
