@@ -73,7 +73,7 @@
     const bar = card.querySelector("[data-watchlist-bar]");
     const button = form.querySelector("button");
     if (heading) heading.textContent = `S${data.display_season || data.season} · Ep${data.episode}: ${data.episode_title || "Episode"}${data.is_season_finale ? " · FINALE" : ""}`;
-    if (overall) overall.textContent = `Overall Ep ${data.overall_episode || data.episode}`;
+    if (overall) overall.textContent = `Overall Ep: ${data.overall_episode || data.episode}`;
     if (count && data.season_episode_total) count.textContent = `${data.episode} / ${data.season_episode_total} eps`;
     if (bar) bar.style.width = `${data.progress_percent || 0}%`;
     if (button) button.textContent = `✓ Mark E${data.episode} watched`;

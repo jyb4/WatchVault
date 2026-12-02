@@ -289,7 +289,7 @@ class CatalogVisibilityTests(TestCase):
 
         self.assertContains(response, "Clean Card")
         self.assertContains(response, "S2 · Ep7: Choose an episode")
-        self.assertContains(response, "Overall Ep 7")
+        self.assertContains(response, "Overall Ep: 7")
         self.assertContains(response, "Remove Clean Card from my watchlist")
         self.assertNotContains(response, 'name="current_season"')
         self.assertNotContains(response, 'name="status"')
