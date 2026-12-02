@@ -235,3 +235,6 @@ button, input, select { font:inherit; }
   .ref-poster-body small, .home-card-body small { font-size:.58rem; }
   .rating-badge, .ref-poster-rating { top:.32rem; left:.32rem; padding:.18rem .3rem; font-size:.58rem; }
 }
+
+/* The current badge is controlled in place when an episode changes. */
+.episode-current-label[hidden] { display:none; }
