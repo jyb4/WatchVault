@@ -2,11 +2,11 @@
 {% load static %}
 {% block title %}{{ show.title }} | WatchVault{% endblock %}
 {% block content %}
-<article class="show-detail vault-detail vault-page"{% if show.poster_url %} style="--mobile-show-backdrop:url('{{ show.poster_url }}')"{% endif %}>
+<article class="show-detail mobile-show-profile vault-detail vault-page"{% if show.poster_url %} style="--mobile-show-backdrop:url('{{ show.poster_url }}')"{% endif %}>
   <div class="detail-art">{% if show.poster_url %}<img src="{{ show.poster_url }}" alt="Poster for {{ show.title }}">{% else %}<span>{{ show.title|slice:":1" }}</span>{% endif %}</div>
   <div class="detail-copy"><p class="eyebrow">SHOW PROFILE</p><h1>{{ show.title }}</h1>
   <p class="detail-rating">★ {% if show.external_rating %}{{ show.external_rating }}/10{% else %}N/A{% endif %}</p>
-  <p class="detail-synopsis">{{ show.synopsis }}</p>
+  <p class="detail-synopsis" data-mobile-synopsis>{{ show.synopsis }}</p><button class="mobile-synopsis-toggle" type="button" data-mobile-synopsis-toggle hidden aria-expanded="false">Read more</button>
   {% if show.genres.exists %}<p class="detail-genres">{% for genre in show.genres.all %}<span>{{ genre.name }}</span>{% endfor %}</p>{% endif %}
   {% if user.is_authenticated %}
     {% if watchlist_item %}
@@ -41,4 +41,4 @@
   {% else %}<div class="episode-empty"><p>Episode information is not available for this show yet. Please check back soon.</p></div>{% endif %}
 </section>
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/episode-browser.js' %}" defer></script>{% endblock %}
+{% block scripts %}<script src="{% static 'js/episode-browser.js' %}" defer></script><script src="{% static 'js/show-detail.js' %}" defer></script>{% endblock %}

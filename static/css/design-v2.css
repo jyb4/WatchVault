@@ -190,6 +190,24 @@ button, input, select { font:inherit; }
   .show-detail .detail-art { width:min(67vw,225px); }
 }
 
+/* Mobile show profiles use the poster as the visual anchor. */
+@media (max-width:720px) {
+  .mobile-show-profile { position:relative; display:flex; width:100%; min-height:0; box-sizing:border-box; flex-direction:column; align-items:center; gap:1.15rem; margin:0; padding:4.4rem 1.25rem 2.4rem; overflow:hidden; text-align:center; }
+  .mobile-show-profile::before { position:absolute; z-index:-2; inset:0 0 auto; height:310px; background:linear-gradient(180deg,rgba(2,4,8,.12) 0%,rgba(5,7,12,.85) 74%,var(--slate-950) 100%),var(--mobile-show-backdrop) center/cover no-repeat; content:""; filter:blur(1.5px); opacity:.9; transform:scale(1.03); }
+  .mobile-show-profile::after { position:absolute; z-index:-1; inset:0; background:linear-gradient(180deg,transparent 9rem,var(--slate-950) 21rem); content:""; }
+  .mobile-show-profile .detail-art { width:min(66vw,252px); margin:0 auto; border-radius:12px; box-shadow:0 22px 50px rgba(0,0,0,.62); }
+  .mobile-show-profile .detail-copy { width:min(100%,38rem); padding:0; }
+  .mobile-show-profile .detail-copy .eyebrow { display:none; }
+  .mobile-show-profile .detail-copy h1 { margin:.1rem 0 .75rem; font-size:clamp(1.5rem,7vw,2.2rem); letter-spacing:-.045em; }
+  .mobile-show-profile .detail-rating { margin:.4rem 0 .75rem; }
+  .mobile-show-profile .detail-synopsis { display:-webkit-box; max-width:33rem; margin:0 auto; overflow:hidden; color:var(--muted-strong); font-size:.93rem; line-height:1.65; -webkit-box-orient:vertical; -webkit-line-clamp:4; }
+  .mobile-show-profile .detail-synopsis.is-expanded { display:block; }
+  .mobile-show-profile .mobile-synopsis-toggle { margin:.55rem auto 0; padding:0; border:0; background:transparent; color:var(--ink); font:800 .9rem "Manrope",sans-serif; cursor:pointer; }
+  .mobile-show-profile .detail-genres { justify-content:center; }
+  .mobile-show-profile .detail-progress-summary { justify-content:center; text-align:left; }
+  .mobile-show-profile .button.vault-button { min-height:46px; margin-top:1.1rem; }
+}
+
 @media (prefers-reduced-motion:reduce) {
   *, *::before, *::after { scroll-behavior:auto!important; transition-duration:.01ms!important; animation-duration:.01ms!important; }
 }
