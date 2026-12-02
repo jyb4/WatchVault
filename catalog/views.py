@@ -101,6 +101,14 @@ def _index_match_score(entry, query):
     )
 
 
+def _episode_group_label(episodes):
+    """Describe TVmaze's year-based episode groups accurately."""
+    groups = {entry["season"] for entry in episodes}
+    if groups and all(1900 <= group <= timezone.localdate().year + 1 for group in groups):
+        return "Year"
+    return "Season"
+
+
 def local_search(request):
     """Return catalog matches immediately, without waiting for an external service."""
     query = request.GET.get("q", "").strip()
@@ -225,30 +233,36 @@ class HomeView(ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         shows = list(context["featured_shows"])
-        context["hero_slides"] = shows[:5]
+        hero_slides = shows[:5]
+        hero_ids = {show.pk for show in hero_slides}
+        context["hero_slides"] = hero_slides
         homepage_ready = self._homepage_ready()
-        trending = homepage_ready.filter(homepage_trending=True).order_by(
+        trending = list(homepage_ready.filter(homepage_trending=True).exclude(pk__in=hero_ids).order_by(
             "-editorial_priority", F("external_rating").desc(nulls_last=True), "title"
-        )
-        context["trending"] = trending[:10] if trending.exists() else shows[:10]
-        curated_top_rated = list(homepage_ready.filter(featured_on_home=True).order_by(
-            "-editorial_priority", F("external_rating").desc(nulls_last=True), "title"
-        )[:15])
-        remaining_top_rated = homepage_ready.exclude(pk__in=[show.pk for show in curated_top_rated]).order_by(
-            F("external_rating").desc(nulls_last=True), "title"
-        )[:max(0, 15 - len(curated_top_rated))]
-        top_rated = curated_top_rated + list(remaining_top_rated)
-        context["top_rated"] = top_rated
-        pinned_fresh = list(homepage_ready.filter(homepage_fresh=True).order_by(
+        )[:6])
+        if len(trending) < 6:
+            claimed = hero_ids | {show.pk for show in trending}
+            trending.extend(homepage_ready.exclude(pk__in=claimed).order_by(
+                "-editorial_priority", F("external_rating").desc(nulls_last=True), "title"
+            )[:6 - len(trending)])
+        context["trending"] = trending
+        claimed_ids = hero_ids | {show.pk for show in trending}
+        pinned_fresh = list(homepage_ready.filter(homepage_fresh=True).exclude(pk__in=claimed_ids).order_by(
             "-editorial_priority", "-import_updated_at", "title"
         )[:14])
-        automatic_fresh = homepage_ready.exclude(pk__in=[show.pk for show in pinned_fresh]).filter(
+        fresh_ids = {show.pk for show in pinned_fresh}
+        automatic_fresh = homepage_ready.exclude(pk__in=claimed_ids | fresh_ids).filter(
             external_rating__isnull=False,
         ).order_by("-import_updated_at", "-created_at")
         fresh = (pinned_fresh + list(automatic_fresh[:max(0, 14 - len(pinned_fresh))]))[:14]
         context["recently_added"] = fresh[:7]
         context["fresh_this_week"] = fresh[7:14]
-        displayed_ids = {show.pk for show in top_rated + fresh}
+        claimed_ids |= {show.pk for show in fresh}
+        top_rated = list(homepage_ready.exclude(pk__in=claimed_ids).order_by(
+            F("external_rating").desc(nulls_last=True), "title"
+        )[:15])
+        context["top_rated"] = top_rated
+        displayed_ids = claimed_ids | {show.pk for show in top_rated}
         context["more_to_explore"] = homepage_ready.exclude(pk__in=displayed_ids).order_by(
             "-editorial_priority", F("external_rating").desc(nulls_last=True), "title"
         )[:20]
@@ -313,6 +327,7 @@ class ShowDetailView(DetailView):
         if self.object.source_name == "TVmaze" and self.object.source_id:
             episodes = fetch_show_episodes(self.object.source_id)
         episodes.sort(key=lambda entry: (entry["season"], entry["number"]))
+        context["episode_group_label"] = _episode_group_label(episodes)
         for overall_number, episode in enumerate(episodes, start=1):
             episode["overall_number"] = overall_number
         seasons = {}
@@ -405,6 +420,7 @@ def _watchlist_response(request, show, action, item=None, episodes=None):
             "episode": item.current_episode,
         })
         if episodes and item.current_season and item.current_episode:
+            payload["episode_group_label"] = _episode_group_label(episodes)
             season_episodes = [entry for entry in episodes if entry["season"] == item.current_season]
             current_index = next((
                 index for index, entry in enumerate(season_episodes)

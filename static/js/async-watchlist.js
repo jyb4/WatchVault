@@ -31,7 +31,7 @@
     if (status) status.textContent = `In your list · ${data.status_display}`;
     if (current) {
       current.hidden = !data.season;
-      if (data.season) current.textContent = `Current: S${data.season} · E${data.episode}`;
+      if (data.season) current.textContent = `Current: ${data.episode_group_label || "Season"} ${data.season} · E${data.episode}`;
     }
   };
 

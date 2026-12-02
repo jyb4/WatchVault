@@ -136,6 +136,23 @@ class CatalogVisibilityTests(TestCase):
         self.assertContains(response, "Sign in to track")
 
     @patch("catalog.views.fetch_show_episodes")
+    def test_show_detail_labels_calendar_year_episode_groups_as_years(self, fetch_show_episodes):
+        show = Show.objects.create(
+            title="Long Running Guide", slug="long-running-guide", status=Show.Status.PUBLISHED,
+            source_name="TVmaze", source_id="4011",
+        )
+        fetch_show_episodes.return_value = [{
+            "season": 2007, "number": 10, "title": "Chapter", "summary": "",
+            "airdate": "2007-03-01", "runtime": 24, "image_url": "",
+        }]
+
+        response = self.client.get(show.get_absolute_url())
+
+        self.assertContains(response, "Explore every year")
+        self.assertContains(response, "Year 2007")
+        self.assertNotContains(response, "Season 2007")
+
+    @patch("catalog.views.fetch_show_episodes")
     def test_member_can_set_progress_from_a_verified_episode(self, fetch_show_episodes):
         user = get_user_model().objects.create_user(username="episode-viewer", password="test-password")
         show = Show.objects.create(
