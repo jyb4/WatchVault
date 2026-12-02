@@ -148,7 +148,8 @@ class CatalogVisibilityTests(TestCase):
 
         response = self.client.get(show.get_absolute_url())
 
-        self.assertContains(response, "Season 2007")
+        self.assertContains(response, "Season 1")
+        self.assertNotContains(response, "Season 2007")
 
     @patch("catalog.views.fetch_show_episodes")
     def test_member_can_set_progress_from_a_verified_episode(self, fetch_show_episodes):

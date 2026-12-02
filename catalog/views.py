@@ -103,14 +103,23 @@ def _index_match_score(entry, query):
 
 def _episode_groups(_show, episodes):
     """Attach stable TVMaze season groups to the episode guide."""
+    season_values = sorted({entry["season"] for entry in episodes})
+    year_based_seasons = bool(season_values) and all(
+        1900 <= season <= timezone.localdate().year + 1 for season in season_values
+    )
+    display_seasons = {
+        season: index if year_based_seasons else season
+        for index, season in enumerate(season_values, start=1)
+    }
     for overall_number, entry in enumerate(
         sorted(episodes, key=lambda entry: (entry["season"], entry["number"])), start=1
     ):
         entry["overall_number"] = overall_number
+        entry["display_season"] = display_seasons[entry["season"]]
     groups = []
     groups_by_key = {}
     for entry in episodes:
-        key, label = f"season-{entry['season']}", f"Season {entry['season']}"
+        key, label = f"season-{entry['season']}", f"Season {entry['display_season']}"
         entry["group_key"] = key
         entry["group_label"] = label
         if key not in groups_by_key:
@@ -229,6 +238,7 @@ class HomeView(ListView):
         item.progress_percent = 0
         item.is_season_finale = False
         item.episode_group_label = "Season"
+        item.current_display_season = item.current_season or 0
         item.current_overall_episode = item.current_episode or 0
         show = item.show
         if not (show.source_name == "TVmaze" and show.source_id and item.current_season and item.current_episode):
@@ -239,7 +249,6 @@ class HomeView(ListView):
         season_episodes = [entry for entry in episodes if entry["season"] == item.current_season]
         if not season_episodes:
             return item
-        item.episode_group_label = f"Season {item.current_season}"
         selected_index = next((
             index for index, entry in enumerate(season_episodes)
             if entry["number"] == item.current_episode
@@ -247,6 +256,8 @@ class HomeView(ListView):
         if selected_index is None:
             return item
         selected = season_episodes[selected_index]
+        item.current_display_season = selected["display_season"]
+        item.episode_group_label = f"Season {item.current_display_season}"
         item.current_overall_episode = selected["overall_number"]
         item.current_episode_title = selected["title"]
         item.season_episode_total = len(season_episodes)
@@ -453,7 +464,6 @@ def _watchlist_response(request, show, action, item=None, episodes=None):
             season_episodes = [entry for entry in episodes if entry["season"] == item.current_season]
             if not season_episodes:
                 return JsonResponse(payload)
-            payload["episode_group_label"] = f"Season {item.current_season}"
             current_index = next((
                 index for index, entry in enumerate(season_episodes)
                 if entry["number"] == item.current_episode
@@ -461,6 +471,8 @@ def _watchlist_response(request, show, action, item=None, episodes=None):
             if current_index is not None:
                 current_episode = season_episodes[current_index]
                 payload.update({
+                    "display_season": current_episode["display_season"],
+                    "episode_group_label": f"Season {current_episode['display_season']}",
                     "overall_episode": current_episode["overall_number"],
                     "episode_title": current_episode["title"],
                     "season_episode_total": len(season_episodes),
