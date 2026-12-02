@@ -287,7 +287,7 @@ class CatalogVisibilityTests(TestCase):
         response = self.client.get(reverse("watchlist"))
 
         self.assertContains(response, "Clean Card")
-        self.assertContains(response, "S2 · E7 - Overall E:7")
+        self.assertContains(response, "S2 · Ep7 - Overall Ep:7")
         self.assertContains(response, "Remove Clean Card from my watchlist")
         self.assertNotContains(response, 'name="current_season"')
         self.assertNotContains(response, 'name="status"')
