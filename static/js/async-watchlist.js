@@ -52,9 +52,9 @@
     if (data.status !== "watching") {
       if (card.closest(".my-list-grid")) {
         const heading = card.querySelector("[data-watchlist-heading]");
-        const next = card.querySelector("[data-watchlist-next]");
+        const overall = card.querySelector("[data-watchlist-overall]");
         if (heading) heading.textContent = data.status_display;
-        if (next) next.textContent = "This show is complete.";
+        if (overall) overall.textContent = "This show is complete.";
         form.replaceWith(Object.assign(document.createElement("a"), {
           className: "up-next-choose",
           href: form.closest(".up-next-copy")?.querySelector("a")?.href || "#",
@@ -68,12 +68,12 @@
       return;
     }
     const heading = card.querySelector("[data-watchlist-heading]");
-    const next = card.querySelector("[data-watchlist-next]");
+    const overall = card.querySelector("[data-watchlist-overall]");
     const count = card.querySelector("[data-watchlist-count]");
     const bar = card.querySelector("[data-watchlist-bar]");
     const button = form.querySelector("button");
-    if (heading) heading.textContent = `S${data.display_season || data.season} · Ep${data.episode} - Overall Ep:${data.overall_episode || data.episode}${data.is_season_finale ? " · FINALE" : ""}`;
-    if (next && data.episode_title) next.textContent = `Up next: “${data.episode_title}”`;
+    if (heading) heading.textContent = `S${data.display_season || data.season} · Ep${data.episode}: ${data.episode_title || "Episode"}${data.is_season_finale ? " · FINALE" : ""}`;
+    if (overall) overall.textContent = `Overall Ep ${data.overall_episode || data.episode}`;
     if (count && data.season_episode_total) count.textContent = `${data.episode} / ${data.season_episode_total} eps`;
     if (bar) bar.style.width = `${data.progress_percent || 0}%`;
     if (button) button.textContent = `✓ Mark E${data.episode} watched`;
