@@ -12,7 +12,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from django.views.generic import DetailView, ListView
-from .models import AnimeArc, SearchIndexEntry, Show, WatchlistItem
+from .models import SearchIndexEntry, Show, WatchlistItem
 from .forms import WatchVaultSignupForm
 from .tvmaze import fetch_show, fetch_show_episodes, search_shows as search_tvmaze_shows, upsert_show
 
@@ -101,35 +101,16 @@ def _index_match_score(entry, query):
     )
 
 
-def _episode_groups(show, episodes):
-    """Attach reader-friendly guide labels and return the guide's visible groups."""
+def _episode_groups(_show, episodes):
+    """Attach stable TVMaze season groups to the episode guide."""
     for overall_number, entry in enumerate(
         sorted(episodes, key=lambda entry: (entry["season"], entry["number"])), start=1
     ):
         entry["overall_number"] = overall_number
-    arcs = list(AnimeArc.objects.filter(show=show))
-    year_based = bool(episodes) and all(
-        1900 <= entry["season"] <= timezone.localdate().year + 1 for entry in episodes
-    )
-    ranges_by_season = {}
-    if year_based:
-        for entry in episodes:
-            start, end = ranges_by_season.get(entry["season"], (entry["overall_number"], entry["overall_number"]))
-            ranges_by_season[entry["season"]] = (min(start, entry["overall_number"]), max(end, entry["overall_number"]))
-
     groups = []
     groups_by_key = {}
     for entry in episodes:
-        arc = next((arc for arc in arcs if entry["overall_number"] >= arc.episode_start and (
-            arc.episode_end is None or entry["overall_number"] <= arc.episode_end
-        )), None)
-        if arc:
-            key, label = f"arc-{arc.pk}", arc.title
-        elif year_based:
-            start, end = ranges_by_season[entry["season"]]
-            key, label = f"range-{entry['season']}", f"Episodes {start}–{end}"
-        else:
-            key, label = f"season-{entry['season']}", f"Season {entry['season']}"
+        key, label = f"season-{entry['season']}", f"Season {entry['season']}"
         entry["group_key"] = key
         entry["group_label"] = label
         if key not in groups_by_key:
@@ -248,20 +229,17 @@ class HomeView(ListView):
         item.progress_percent = 0
         item.is_season_finale = False
         item.episode_group_label = "Season"
+        item.current_overall_episode = item.current_episode or 0
         show = item.show
         if not (show.source_name == "TVmaze" and show.source_id and item.current_season and item.current_episode):
             return item
 
         episodes = fetch_show_episodes(show.source_id)
-        episode_groups = _episode_groups(show, episodes)
-        active_group = next((group for group in episode_groups if any(
-            entry["season"] == item.current_season and entry["number"] == item.current_episode
-            for entry in group["episodes"]
-        )), None)
-        if active_group is None:
+        _episode_groups(show, episodes)
+        season_episodes = [entry for entry in episodes if entry["season"] == item.current_season]
+        if not season_episodes:
             return item
-        item.episode_group_label = active_group["label"]
-        season_episodes = active_group["episodes"]
+        item.episode_group_label = f"Season {item.current_season}"
         selected_index = next((
             index for index, entry in enumerate(season_episodes)
             if entry["number"] == item.current_episode
@@ -269,6 +247,7 @@ class HomeView(ListView):
         if selected_index is None:
             return item
         selected = season_episodes[selected_index]
+        item.current_overall_episode = selected["overall_number"]
         item.current_episode_title = selected["title"]
         item.season_episode_total = len(season_episodes)
         item.progress_percent = round((selected_index / len(season_episodes)) * 100) if season_episodes else 0
@@ -375,10 +354,7 @@ class ShowDetailView(DetailView):
         for overall_number, episode in enumerate(episodes, start=1):
             episode["overall_number"] = overall_number
         context["episode_groups"] = _episode_groups(self.object, episodes)
-        context["episode_group_picker_label"] = (
-            "Story arc" if any(group["key"].startswith("arc-") for group in context["episode_groups"])
-            else "Season"
-        )
+        context["episode_group_picker_label"] = "Season"
         context["episode_group_label"] = "Episode guide"
         if context["watchlist_item"] and context["watchlist_item"].current_season:
             context["episode_group_label"] = _episode_progress_label(
@@ -473,15 +449,11 @@ def _watchlist_response(request, show, action, item=None, episodes=None):
             "episode": item.current_episode,
         })
         if episodes and item.current_season and item.current_episode:
-            episode_groups = _episode_groups(show, episodes)
-            active_group = next((group for group in episode_groups if any(
-                entry["season"] == item.current_season and entry["number"] == item.current_episode
-                for entry in group["episodes"]
-            )), None)
-            if active_group is None:
+            _episode_groups(show, episodes)
+            season_episodes = [entry for entry in episodes if entry["season"] == item.current_season]
+            if not season_episodes:
                 return JsonResponse(payload)
-            payload["episode_group_label"] = active_group["label"]
-            season_episodes = active_group["episodes"]
+            payload["episode_group_label"] = f"Season {item.current_season}"
             current_index = next((
                 index for index, entry in enumerate(season_episodes)
                 if entry["number"] == item.current_episode
@@ -489,6 +461,7 @@ def _watchlist_response(request, show, action, item=None, episodes=None):
             if current_index is not None:
                 current_episode = season_episodes[current_index]
                 payload.update({
+                    "overall_episode": current_episode["overall_number"],
                     "episode_title": current_episode["title"],
                     "season_episode_total": len(season_episodes),
                     "progress_percent": round((current_index / len(season_episodes)) * 100) if season_episodes else 0,
