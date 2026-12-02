@@ -20,13 +20,11 @@
   <div class="episode-browser-heading"><div><p class="eyebrow">EPISODE GUIDE</p><h2>Explore the episode guide</h2><p>Browse episode details and artwork. Pick an episode to update your progress.</p></div></div>
   {% if episode_groups %}
     {% if user.is_authenticated %}
-      <form class="overall-episode-form" method="post" action="{% url 'watchlist-overall-episode-progress' show.slug %}" data-watchlist-action="overall-episode-set" data-overall-episode-form>
-        {% csrf_token %}
-        <div><p class="eyebrow">QUICK PROGRESS SETUP</p><h3>Know the episode number, not the season?</h3><p>Enter the overall episode number and we’ll map it to this show’s season guide.</p></div>
-        <label>Overall episode<input name="overall_episode" type="number" min="1" max="{{ episode_total }}" inputmode="numeric" placeholder="e.g. 300" required></label>
+      <div class="overall-episode-form" data-overall-episode-form>
+        <div><p class="eyebrow">QUICK EPISODE FINDER</p><h3>Know the episode number?</h3><p>Enter the overall episode number to jump to it in the guide.</p></div>
+        <label>Overall episode<input name="overall_episode" type="number" min="1" max="{{ episode_total }}" inputmode="numeric" placeholder="e.g. 300"></label>
         <p class="overall-episode-preview" data-overall-episode-preview aria-live="polite">Enter a number to preview the match.</p>
-        <div class="overall-episode-actions"><button type="submit" name="mode" value="current">Set as current episode</button><button type="submit" name="mode" value="watched" class="button secondary">Mark watched &amp; continue</button></div>
-      </form>
+      </div>
     {% endif %}
     <div class="episode-group-picker">
       <label for="episode-group-picker">{{ episode_group_picker_label }}</label>
