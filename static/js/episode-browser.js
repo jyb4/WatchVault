@@ -9,6 +9,7 @@
       const list = panel.querySelector("[data-episode-list]");
       if (replace) list.innerHTML = data.html;
       else list.insertAdjacentHTML("beforeend", data.html);
+      document.dispatchEvent(new CustomEvent("watchlist:content-added", { detail: list }));
       panel.dataset.episodeLoaded = "true";
       panel.dataset.episodeOffset = data.next_offset;
       const more = controls(panel);

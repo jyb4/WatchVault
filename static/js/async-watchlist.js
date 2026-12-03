@@ -86,7 +86,9 @@
     announce("Progress saved.");
   };
 
-  document.querySelectorAll("form[data-watchlist-action]").forEach((form) => {
+  const bindWatchlistForm = (form) => {
+    if (form.dataset.asyncWatchlistBound === "true") return;
+    form.dataset.asyncWatchlistBound = "true";
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const button = event.submitter || form.querySelector("button[type='submit']");
@@ -145,5 +147,10 @@
         button.textContent = originalLabel;
       }
     });
+  };
+
+  document.querySelectorAll("form[data-watchlist-action]").forEach(bindWatchlistForm);
+  document.addEventListener("watchlist:content-added", (event) => {
+    event.detail?.querySelectorAll?.("form[data-watchlist-action]").forEach(bindWatchlistForm);
   });
 })();

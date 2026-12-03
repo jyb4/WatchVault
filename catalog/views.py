@@ -386,6 +386,7 @@ class ShowDetailView(DetailView):
                 if current_index is not None:
                     group["initial_offset"] = (current_index // EPISODE_PAGE_SIZE) * EPISODE_PAGE_SIZE
             group["visible_episodes"] = group["episodes"][group["initial_offset"]:group["initial_offset"] + EPISODE_PAGE_SIZE]
+            group["next_offset"] = group["initial_offset"] + len(group["visible_episodes"])
             group["has_more"] = group["initial_offset"] + EPISODE_PAGE_SIZE < group["episode_total"]
         context["initial_episode_group_key"] = initial_group_key
         context["episode_group_picker_label"] = "Season"

@@ -189,6 +189,27 @@ class CatalogVisibilityTests(TestCase):
         self.assertContains(response, "Set as current")
 
     @patch("catalog.views.fetch_show_episodes")
+    def test_episode_page_loads_the_next_batch_without_duplicates(self, fetch_show_episodes):
+        show = Show.objects.create(
+            title="Next Batch Guide", slug="next-batch-guide", status=Show.Status.PUBLISHED,
+            source_name="TVmaze", source_id="4014",
+        )
+        fetch_show_episodes.return_value = [{
+            "season": 1, "number": number, "title": f"Episode {number}", "summary": "",
+            "airdate": "2026-01-01", "runtime": 24, "image_url": "",
+        } for number in range(1, 52)]
+
+        response = self.client.get(
+            reverse("episode-page", args=[show.slug]), {"season": 1, "offset": 25}
+        )
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertIn("Episode 26", payload["html"])
+        self.assertNotIn("Episode 25</h3>", payload["html"])
+        self.assertEqual(payload["next_offset"], 50)
+
+    @patch("catalog.views.fetch_show_episodes")
     def test_member_can_set_progress_from_a_verified_episode(self, fetch_show_episodes):
         user = get_user_model().objects.create_user(username="episode-viewer", password="test-password")
         show = Show.objects.create(
