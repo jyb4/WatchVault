@@ -7,6 +7,7 @@ from difflib import SequenceMatcher
 from django.db.models import F, Q
 from django.http import HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -15,6 +16,9 @@ from django.views.generic import DetailView, ListView
 from .models import SearchIndexEntry, Show, WatchlistItem
 from .forms import WatchVaultSignupForm
 from .tvmaze import fetch_show, fetch_show_episodes, search_shows as search_tvmaze_shows, upsert_show
+
+
+EPISODE_PAGE_SIZE = 25
 
 
 def signup(request):
@@ -365,6 +369,25 @@ class ShowDetailView(DetailView):
         for overall_number, episode in enumerate(episodes, start=1):
             episode["overall_number"] = overall_number
         context["episode_groups"] = _episode_groups(self.object, episodes)
+        initial_group_key = context["episode_groups"][0]["key"] if context["episode_groups"] else ""
+        if context["watchlist_item"] and context["watchlist_item"].current_season:
+            initial_group_key = f"season-{context['watchlist_item'].current_season}"
+        if initial_group_key not in {group["key"] for group in context["episode_groups"]}:
+            initial_group_key = context["episode_groups"][0]["key"] if context["episode_groups"] else ""
+        for group in context["episode_groups"]:
+            group["season"] = group["episodes"][0]["season"]
+            group["episode_total"] = len(group["episodes"])
+            group["initial_offset"] = 0
+            if group["key"] == initial_group_key and context["watchlist_item"]:
+                current_index = next((
+                    index for index, entry in enumerate(group["episodes"])
+                    if entry["number"] == context["watchlist_item"].current_episode
+                ), None)
+                if current_index is not None:
+                    group["initial_offset"] = (current_index // EPISODE_PAGE_SIZE) * EPISODE_PAGE_SIZE
+            group["visible_episodes"] = group["episodes"][group["initial_offset"]:group["initial_offset"] + EPISODE_PAGE_SIZE]
+            group["has_more"] = group["initial_offset"] + EPISODE_PAGE_SIZE < group["episode_total"]
+        context["initial_episode_group_key"] = initial_group_key
         context["episode_group_picker_label"] = "Season"
         context["episode_group_label"] = "Episode guide"
         if context["watchlist_item"] and context["watchlist_item"].current_season:
@@ -376,6 +399,57 @@ class ShowDetailView(DetailView):
             )
         context["episode_total"] = len(episodes)
         return context
+
+
+def episode_page(request, slug):
+    """Return one compact episode-guide page, or the page containing an overall episode."""
+    show = get_object_or_404(Show, slug=slug, status=Show.Status.PUBLISHED)
+    if not (show.source_name == "TVmaze" and show.source_id):
+        return JsonResponse({"detail": "Episode information is not available."}, status=404)
+    episodes = fetch_show_episodes(show.source_id)
+    episodes.sort(key=lambda entry: (entry["season"], entry["number"]))
+    groups = _episode_groups(show, episodes)
+    overall = request.GET.get("overall", "").strip()
+    selected_entry = None
+    if overall:
+        try:
+            overall_number = int(overall)
+        except ValueError:
+            return HttpResponseBadRequest("Enter a valid overall episode number.")
+        selected_entry = next((entry for entry in episodes if entry["overall_number"] == overall_number), None)
+        if selected_entry is None:
+            return JsonResponse({"detail": "That episode number is not available in this guide."}, status=404)
+        selected_group = next(group for group in groups if group["key"] == selected_entry["group_key"])
+        offset = (selected_group["episodes"].index(selected_entry) // EPISODE_PAGE_SIZE) * EPISODE_PAGE_SIZE
+    else:
+        try:
+            season = int(request.GET.get("season", ""))
+            offset = max(0, int(request.GET.get("offset", "0")))
+        except ValueError:
+            return HttpResponseBadRequest("Choose a valid season.")
+        selected_group = next((group for group in groups if group["episodes"][0]["season"] == season), None)
+        if selected_group is None:
+            return JsonResponse({"detail": "That season is not available in this guide."}, status=404)
+    offset = min(offset, max(0, len(selected_group["episodes"]) - 1))
+    page_episodes = selected_group["episodes"][offset:offset + EPISODE_PAGE_SIZE]
+    watchlist_item = None
+    if request.user.is_authenticated:
+        watchlist_item = WatchlistItem.objects.filter(user=request.user, show=show).first()
+    return JsonResponse({
+        "html": render_to_string("catalog/partials/episode_cards.html", {
+            "episodes": page_episodes, "show": show, "watchlist_item": watchlist_item, "request": request,
+        }),
+        "group_key": selected_group["key"],
+        "season": selected_group["episodes"][0]["season"],
+        "display_season": selected_group["episodes"][0]["display_season"],
+        "offset": offset,
+        "next_offset": offset + len(page_episodes),
+        "has_more": offset + len(page_episodes) < len(selected_group["episodes"]),
+        "episode": ({
+            "overall_number": selected_entry["overall_number"], "number": selected_entry["number"],
+            "title": selected_entry["title"], "group_label": selected_entry["group_label"],
+        } if selected_entry else None),
+    })
 
 
 def show_from_source(request, source_id):

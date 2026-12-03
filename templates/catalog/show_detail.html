@@ -16,7 +16,7 @@
   </div>
 </article>
 
-<section id="episodes" class="episode-browser vault-page" data-episode-browser>
+<section id="episodes" class="episode-browser vault-page" data-episode-browser data-episode-page-url="{% url 'episode-page' show.slug %}">
   <div class="episode-browser-heading"><div><p class="eyebrow">EPISODE GUIDE</p><h2>Explore the episode guide</h2><p>Browse episode details and artwork. Pick an episode to update your progress.</p></div></div>
   {% if episode_groups %}
     {% if user.is_authenticated %}
@@ -29,15 +29,10 @@
     <div class="episode-group-picker">
       <label for="episode-group-picker">{{ episode_group_picker_label }}</label>
       <select id="episode-group-picker" data-episode-group-picker aria-label="Choose {{ episode_group_picker_label|lower }}">
-        {% for group in episode_groups %}<option value="{{ group.key }}">{{ group.label }}</option>{% endfor %}
+        {% for group in episode_groups %}<option value="{{ group.key }}"{% if group.key == initial_episode_group_key %} selected{% endif %}>{{ group.label }}</option>{% endfor %}
       </select>
     </div>
-    {% for group in episode_groups %}<section id="group-{{ group.key }}" class="episode-season" role="tabpanel" data-season-panel="{{ group.key }}"{% if not forloop.first %} hidden{% endif %}><div class="episode-season-summary"><strong>{{ group.label }}</strong><span>{{ group.episodes|length }} episodes</span></div><div class="episode-list">{% for episode in group.episodes %}
-      <article class="episode-card{% if watchlist_item.current_season == episode.season and watchlist_item.current_episode == episode.number %} is-current{% endif %}" data-overall-episode="{{ episode.overall_number }}" data-episode-group="{{ group.key }}" data-season="{{ episode.season }}" data-group-label="{{ episode.group_label }}" data-episode="{{ episode.number }}" data-episode-title="{{ episode.title|escape }}">
-        <div class="episode-art">{% if episode.image_url %}<img src="{{ episode.image_url }}" alt="Still from {{ episode.title }}" loading="lazy">{% else %}<span>{{ episode.group_label }} · E{{ episode.number }}</span>{% endif %}</div>
-        <div class="episode-copy"><p class="episode-kicker"><span class="overall-episode-label">EP {{ episode.overall_number }}</span><span>S{{ episode.display_season }}: EP {{ episode.number }}</span>{% if episode.airdate %}<span>{{ episode.airdate }}</span>{% endif %}<span class="episode-current-label" data-episode-current-label{% if watchlist_item.current_season != episode.season or watchlist_item.current_episode != episode.number %} hidden{% endif %}>Current</span></p><h3>{{ episode.title }}</h3><p>{{ episode.summary|default:"Episode details are coming soon."|truncatechars:220 }}</p>{% if episode.runtime %}<small>{{ episode.runtime }} min</small>{% endif %}</div>
-        <div class="episode-action">{% if user.is_authenticated %}<form method="post" action="{% url 'watchlist-episode-progress' show.slug %}" data-watchlist-action="episode-set">{% csrf_token %}<input type="hidden" name="season" value="{{ episode.season }}"><input type="hidden" name="episode" value="{{ episode.number }}"><input type="hidden" name="next" value="{{ request.path }}"><button type="submit">{% if watchlist_item.current_season == episode.season and watchlist_item.current_episode == episode.number %}Current episode{% else %}Set as current{% endif %}</button></form>{% else %}<a href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in to track</a>{% endif %}</div>
-      </article>{% endfor %}</div></section>{% endfor %}
+    {% for group in episode_groups %}<section id="group-{{ group.key }}" class="episode-season" role="tabpanel" data-season-panel="{{ group.key }}" data-source-season="{{ group.season }}" data-episode-offset="{{ group.initial_offset }}" data-episode-loaded="{% if group.key == initial_episode_group_key %}true{% else %}false{% endif %}"{% if group.key != initial_episode_group_key %} hidden{% endif %}><div class="episode-season-summary"><strong>{{ group.label }}</strong><span>{{ group.episode_total }} episodes</span></div><div class="episode-list" data-episode-list>{% if group.key == initial_episode_group_key %}{% include "catalog/partials/episode_cards.html" with episodes=group.visible_episodes %}{% endif %}</div><div class="episode-page-controls" data-episode-page-controls{% if group.key != initial_episode_group_key or not group.has_more %} hidden{% endif %}><button type="button" data-load-more-episodes>Load 25 more episodes</button></div></section>{% endfor %}
   {% else %}<div class="episode-empty"><p>Episode information is not available for this show yet. Please check back soon.</p></div>{% endif %}
 </section>
 {% endblock %}

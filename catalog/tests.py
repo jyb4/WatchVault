@@ -152,6 +152,40 @@ class CatalogVisibilityTests(TestCase):
         self.assertNotContains(response, "Season 2007")
 
     @patch("catalog.views.fetch_show_episodes")
+    def test_show_detail_initially_renders_only_25_episodes(self, fetch_show_episodes):
+        show = Show.objects.create(
+            title="Paged Guide", slug="paged-guide", status=Show.Status.PUBLISHED,
+            source_name="TVmaze", source_id="4012",
+        )
+        fetch_show_episodes.return_value = [{
+            "season": 1, "number": number, "title": f"Episode {number}", "summary": "",
+            "airdate": "2026-01-01", "runtime": 24, "image_url": "",
+        } for number in range(1, 31)]
+
+        response = self.client.get(show.get_absolute_url())
+
+        self.assertContains(response, "Episode 25")
+        self.assertNotContains(response, "Episode 26")
+        self.assertContains(response, "Load 25 more episodes")
+
+    @patch("catalog.views.fetch_show_episodes")
+    def test_episode_page_finds_an_overall_episode_beyond_first_25(self, fetch_show_episodes):
+        show = Show.objects.create(
+            title="Finder Guide", slug="finder-guide", status=Show.Status.PUBLISHED,
+            source_name="TVmaze", source_id="4013",
+        )
+        fetch_show_episodes.return_value = [{
+            "season": 1, "number": number, "title": f"Episode {number}", "summary": "",
+            "airdate": "2026-01-01", "runtime": 24, "image_url": "",
+        } for number in range(1, 51)]
+
+        response = self.client.get(reverse("episode-page", args=[show.slug]), {"overall": "28"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["episode"]["number"], 28)
+        self.assertContains(response, "Episode 28")
+
+    @patch("catalog.views.fetch_show_episodes")
     def test_member_can_set_progress_from_a_verified_episode(self, fetch_show_episodes):
         user = get_user_model().objects.create_user(username="episode-viewer", password="test-password")
         show = Show.objects.create(

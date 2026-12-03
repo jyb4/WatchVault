@@ -7,6 +7,7 @@ urlpatterns = [
     path("api/local-search/", views.local_search, name="local-search"),
     path("api/external-search/", views.external_search, name="external-search"),
     path("shows/source/<int:source_id>/", views.show_from_source, name="source-show"),
+    path("shows/<slug:slug>/episodes/", views.episode_page, name="episode-page"),
     path("shows/<slug:slug>/", views.ShowDetailView.as_view(), name="show-detail"),
     path("my-watchlist/", views.WatchlistView.as_view(), name="watchlist"),
     path("shows/<slug:slug>/watchlist/", views.add_to_watchlist, name="watchlist-add"),
