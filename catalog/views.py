@@ -315,6 +315,7 @@ class HomeView(ListView):
             items = WatchlistItem.objects.filter(
                 user=self.request.user,
                 status=WatchlistItem.Status.WATCHING,
+                current_season__isnull=False,
             ).select_related("show").prefetch_related("show__genres").order_by("-last_updated_at")[:8]
             context["continue_watching_items"] = [self._decorate_up_next_item(item) for item in items]
         return context
@@ -604,6 +605,13 @@ def set_episode_progress(request, slug):
         return HttpResponseBadRequest("That episode is not available for this show.")
 
     item, _created = WatchlistItem.objects.get_or_create(user=request.user, show=show)
+    if (item.current_season, item.current_episode) == (season, episode):
+        item.current_season = None
+        item.current_episode = None
+        item.current_episode_image_url = ""
+        item.last_updated_at = timezone.now()
+        item.save(update_fields=["current_season", "current_episode", "current_episode_image_url", "last_updated_at"])
+        return _watchlist_response(request, show, "episode-cleared", item, episodes)
     item.status = WatchlistItem.Status.WATCHING
     item.current_season = season
     item.current_episode = episode

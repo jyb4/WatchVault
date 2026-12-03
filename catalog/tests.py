@@ -267,6 +267,30 @@ class CatalogVisibilityTests(TestCase):
         self.assertEqual(item.current_episode_image_url, "https://example.com/chapter-six.jpg")
 
     @patch("catalog.views.fetch_show_episodes")
+    def test_member_can_clear_the_current_episode_by_selecting_it_again(self, fetch_show_episodes):
+        user = get_user_model().objects.create_user(username="episode-toggle", password="test-password")
+        show = Show.objects.create(
+            title="Episode Toggle", slug="episode-toggle", status=Show.Status.PUBLISHED,
+            source_name="TVmaze", source_id="4020",
+        )
+        WatchlistItem.objects.create(
+            user=user, show=show, status=WatchlistItem.Status.WATCHING,
+            current_season=2, current_episode=6, current_episode_image_url="https://example.com/chapter-six.jpg",
+        )
+        fetch_show_episodes.return_value = [{
+            "season": 2, "number": 6, "title": "Chapter Six", "summary": "", "airdate": "", "runtime": None, "image_url": "https://example.com/chapter-six.jpg",
+        }]
+        self.client.force_login(user)
+
+        response = self.client.post(reverse("watchlist-episode-progress", args=[show.slug]), {"season": "2", "episode": "6"})
+
+        self.assertRedirects(response, show.get_absolute_url())
+        item = WatchlistItem.objects.get(user=user, show=show)
+        self.assertEqual(item.status, WatchlistItem.Status.WATCHING)
+        self.assertIsNone(item.current_season)
+        self.assertIsNone(item.current_episode)
+
+    @patch("catalog.views.fetch_show_episodes")
     def test_member_can_map_an_overall_episode_number_to_season_progress(self, fetch_show_episodes):
         user = get_user_model().objects.create_user(username="overall-viewer", password="test-password")
         show = Show.objects.create(

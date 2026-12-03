@@ -132,7 +132,7 @@
         } else if (action === "episode-set") {
           updateDetail(data);
           updateEpisodeButtons(data);
-          announce("Current episode saved.");
+          announce(data.action === "episode-cleared" ? "Current episode cleared." : "Current episode saved.");
         } else if (action === "overall-episode-set") {
           updateDetail(data);
           updateEpisodeButtons(data);
