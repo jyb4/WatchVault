@@ -24,7 +24,9 @@ def _plain_text(value):
 
 def search_shows(query):
     """Return a small, cached set of public TVmaze search matches."""
-    cache_key = f"tvmaze-search:{query.casefold()}"
+    # Version this cache shape so older entries without release dates do not
+    # keep duplicate-title search results ambiguous for the next 15 minutes.
+    cache_key = f"tvmaze-search:v2:{query.casefold()}"
     cached_results = cache.get(cache_key)
     if cached_results is not None:
         return cached_results
@@ -34,7 +36,7 @@ def search_shows(query):
         query=normalized_query,
         expires_at__gt=timezone.now(),
     ).first()
-    if persistent_cache:
+    if persistent_cache and all("premiered" in result for result in persistent_cache.results):
         cache.set(cache_key, persistent_cache.results, timeout=900)
         return persistent_cache.results
 
@@ -62,6 +64,7 @@ def search_shows(query):
                 "rating": (show.get("rating") or {}).get("average"),
                 "weight": show.get("weight", 0),
                 "genres": show.get("genres", []),
+                "premiered": show.get("premiered") or "",
                 "source_url": show.get("url", ""),
             }
         )

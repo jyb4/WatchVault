@@ -522,6 +522,20 @@ class CatalogVisibilityTests(TestCase):
         self.assertEqual(response.json()["results"][0]["title"], "The Flash")
 
     @patch("catalog.views.search_tvmaze_shows")
+    def test_external_search_shows_release_year_for_duplicate_titles(self, tvmaze_search):
+        tvmaze_search.return_value = [
+            {"id": "1", "title": "Tracker", "poster_url": "", "source_url": "https://example.com/tracker-2024", "rating": 7.0, "weight": 100, "premiered": "2024-02-11"},
+            {"id": "2", "title": "Tracker", "poster_url": "", "source_url": "https://example.com/tracker-2001", "rating": 7.0, "weight": 10, "premiered": "2001-10-01"},
+        ]
+
+        response = self.client.get(reverse("external-search"), {"q": "tracker"})
+
+        self.assertEqual(
+            [item["meta"] for item in response.json()["results"]],
+            ["TV show · 2024", "TV show · 2001"],
+        )
+
+    @patch("catalog.views.search_tvmaze_shows")
     def test_external_search_excludes_titles_already_in_popular_index(self, tvmaze_search):
         SearchIndexEntry.objects.create(source_name="TVmaze", source_id="13", title="The Flash")
         tvmaze_search.return_value = [{
@@ -537,9 +551,9 @@ class CatalogVisibilityTests(TestCase):
     def test_tvmaze_search_reuses_shared_database_cache(self, urlopen):
         ExternalSearchCache.objects.create(
             query="shared-cache-check",
-            results=[{"id": "1", "title": "The Flash"}],
+            results=[{"id": "1", "title": "The Flash", "premiered": "2014-10-07"}],
             expires_at=timezone.now() + timedelta(minutes=5),
         )
 
-        self.assertEqual(search_shows("shared-cache-check"), [{"id": "1", "title": "The Flash"}])
+        self.assertEqual(search_shows("shared-cache-check"), [{"id": "1", "title": "The Flash", "premiered": "2014-10-07"}])
         urlopen.assert_not_called()

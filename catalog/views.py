@@ -210,7 +210,9 @@ def external_search(request):
     ranked_matches = [(show, score) for show, score in ranked_matches if score]
     ranked_matches.sort(key=lambda candidate: candidate[1], reverse=True)
     results = [{
-        "title": show["title"], "meta": "TV show", "poster": show["poster_url"],
+        "title": show["title"],
+        "meta": f"TV show · {show['premiered'][:4]}" if show.get("premiered", "")[:4].isdigit() else "TV show",
+        "poster": show["poster_url"],
         "url": reverse("source-show", args=[int(show["id"])]), "source": "Available to add",
     } for show, _score in ranked_matches]
     return JsonResponse({"query": query, "results": results[:8]})
