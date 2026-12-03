@@ -5,6 +5,8 @@
     const panels = () => [...browser.querySelectorAll("[data-season-panel]")];
     const controls = (panel) => panel.querySelector("[data-episode-page-controls]");
     const loading = (panel) => panel.querySelector("[data-episode-loading]");
+    const loadingMessage = (panel) => panel.querySelector("[data-episode-loading-message]");
+    const retryButton = (panel) => panel.querySelector("[data-retry-episode-load]");
     let seasonController;
     let seasonRequestId = 0;
 
@@ -12,6 +14,21 @@
       const status = loading(panel);
       if (status) status.hidden = !isLoading;
       panel.classList.toggle("is-loading", isLoading);
+      if (isLoading) {
+        const label = panel.querySelector(".episode-season-summary strong")?.textContent || "episodes";
+        const message = loadingMessage(panel);
+        if (message) message.textContent = `Loading ${label.toLowerCase()}…`;
+        if (retryButton(panel)) retryButton(panel).hidden = true;
+      }
+    };
+
+    const showLoadError = (panel) => {
+      const status = loading(panel);
+      if (status) status.hidden = false;
+      const message = loadingMessage(panel);
+      if (message) message.textContent = "Episode information is temporarily unavailable.";
+      if (retryButton(panel)) retryButton(panel).hidden = false;
+      panel.classList.remove("is-loading");
     };
 
     const renderPage = (panel, data, { replace = false, focus = false } = {}) => {
@@ -19,6 +36,7 @@
       if (replace) list.innerHTML = data.html;
       else list.insertAdjacentHTML("beforeend", data.html);
       document.dispatchEvent(new CustomEvent("watchlist:content-added", { detail: list }));
+      document.dispatchEvent(new CustomEvent("image-fallback:content-added", { detail: list }));
       panel.dataset.episodeLoaded = "true";
       panel.dataset.episodeOffset = data.next_offset;
       const more = controls(panel);
@@ -55,35 +73,44 @@
       if (panel.dataset.episodeLoaded !== "true") {
         seasonController = new AbortController();
         setLoading(panel, true);
+        let didFail = false;
         try {
           const data = await fetchPage(panel, { signal: seasonController.signal });
           if (requestId === seasonRequestId) renderPage(panel, data, { replace: true });
         } catch (error) {
           if (error.name !== "AbortError" && requestId === seasonRequestId) {
-            loading(panel).textContent = "We could not load this season. Please try again.";
-            loading(panel).hidden = false;
+            didFail = true;
+            showLoadError(panel);
           }
         } finally {
-          if (requestId === seasonRequestId) setLoading(panel, false);
+          if (requestId === seasonRequestId && !didFail) setLoading(panel, false);
         }
       }
     };
 
     picker?.addEventListener("change", () => { activate(picker.value); });
     browser.addEventListener("click", async (event) => {
+      const retry = event.target.closest("[data-retry-episode-load]");
+      if (retry) {
+        const panel = retry.closest("[data-season-panel]");
+        activate(panel?.dataset.seasonPanel);
+        return;
+      }
       const button = event.target.closest("[data-load-more-episodes]");
       if (!button) return;
       const panel = button.closest("[data-season-panel]");
       button.disabled = true;
       button.textContent = "Loading episodes…";
+      let didFail = false;
       try {
         const data = await fetchPage(panel, { offset: Number(panel.dataset.episodeOffset || 0) });
         renderPage(panel, data);
       } catch (_) {
+        didFail = true;
         button.textContent = "Try loading episodes again";
       } finally {
         button.disabled = false;
-        if (button.isConnected && !button.closest("[hidden]")) button.textContent = "Load 25 more episodes";
+        if (!didFail && button.isConnected && !button.closest("[hidden]")) button.textContent = "Load 25 more episodes";
       }
     });
 
@@ -118,5 +145,8 @@
         }
       }, 180);
     });
+  });
+  document.querySelectorAll("[data-retry-episode-guide]").forEach((button) => {
+    button.addEventListener("click", () => window.location.reload());
   });
 })();

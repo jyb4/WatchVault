@@ -402,6 +402,8 @@ def episode_page(request, slug):
     if not (show.source_name == "TVmaze" and show.source_id):
         return JsonResponse({"detail": "Episode information is not available."}, status=404)
     episodes = fetch_show_episodes(show.source_id)
+    if not episodes:
+        return JsonResponse({"detail": "Episode information is temporarily unavailable. Please try again."}, status=503)
     episodes.sort(key=lambda entry: (entry["season"], entry["number"]))
     groups = _episode_groups(show, episodes)
     overall = request.GET.get("overall", "").strip()

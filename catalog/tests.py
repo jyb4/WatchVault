@@ -234,6 +234,18 @@ class CatalogVisibilityTests(TestCase):
         self.assertEqual(payload["next_offset"], 41)
         self.assertFalse(payload["has_more"])
 
+    @patch("catalog.views.fetch_show_episodes", return_value=[])
+    def test_episode_page_offers_a_retryable_error_when_tvmaze_is_unavailable(self, _episodes):
+        show = Show.objects.create(
+            title="Unavailable Guide", slug="unavailable-guide", status=Show.Status.PUBLISHED,
+            source_name="TVmaze", source_id="4016",
+        )
+
+        response = self.client.get(reverse("episode-page", args=[show.slug]), {"season": 1, "offset": 0})
+
+        self.assertEqual(response.status_code, 503)
+        self.assertIn("temporarily unavailable", response.json()["detail"])
+
     @patch("catalog.views.fetch_show_episodes")
     def test_member_can_set_progress_from_a_verified_episode(self, fetch_show_episodes):
         user = get_user_model().objects.create_user(username="episode-viewer", password="test-password")
