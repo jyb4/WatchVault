@@ -155,8 +155,9 @@ def local_search(request):
         ).order_by("-editorial_priority", F("external_rating").desc(nulls_last=True), "title")
         local_shows = local_shows[:8]
     ranked_results = [
-        (_search_result(show), _match_score(show.title, query, show.external_rating))
+        (_search_result(show), score)
         for show in Show.objects.filter(status=Show.Status.PUBLISHED)
+        if (score := _match_score(show.title, query, show.external_rating))
     ]
     imported_source_ids = {
         (show.source_name, show.source_id)

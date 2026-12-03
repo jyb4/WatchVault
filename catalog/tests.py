@@ -387,6 +387,15 @@ class CatalogVisibilityTests(TestCase):
         self.assertEqual(response.json()["results"][0]["title"], "The Flash")
         tvmaze_search.assert_not_called()
 
+    def test_local_search_never_fills_results_with_unrelated_catalog_shows(self):
+        Show.objects.create(title="ABC News Live", slug="abc-news-live", status=Show.Status.PUBLISHED)
+        Show.objects.create(title="10's Late News", slug="10s-late-news", status=Show.Status.PUBLISHED)
+
+        response = self.client.get(reverse("local-search"), {"q": "tracker"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["results"], [])
+
     def test_empty_local_search_returns_curated_trending_titles(self):
         Show.objects.create(title="Alphabetical News", slug="alphabetical-news", status=Show.Status.PUBLISHED)
         Show.objects.create(
