@@ -378,13 +378,6 @@ class ShowDetailView(DetailView):
             group["season"] = group["episodes"][0]["season"]
             group["episode_total"] = len(group["episodes"])
             group["initial_offset"] = 0
-            if group["key"] == initial_group_key and context["watchlist_item"]:
-                current_index = next((
-                    index for index, entry in enumerate(group["episodes"])
-                    if entry["number"] == context["watchlist_item"].current_episode
-                ), None)
-                if current_index is not None:
-                    group["initial_offset"] = (current_index // EPISODE_PAGE_SIZE) * EPISODE_PAGE_SIZE
             group["visible_episodes"] = group["episodes"][group["initial_offset"]:group["initial_offset"] + EPISODE_PAGE_SIZE]
             group["next_offset"] = group["initial_offset"] + len(group["visible_episodes"])
             group["has_more"] = group["initial_offset"] + EPISODE_PAGE_SIZE < group["episode_total"]

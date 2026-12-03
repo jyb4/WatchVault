@@ -169,6 +169,29 @@ class CatalogVisibilityTests(TestCase):
         self.assertContains(response, "Load 25 more episodes")
 
     @patch("catalog.views.fetch_show_episodes")
+    def test_tracked_show_still_starts_its_guide_at_episode_one(self, fetch_show_episodes):
+        user = get_user_model().objects.create_user(username="first-page-member", password="test-password")
+        show = Show.objects.create(
+            title="First Page Guide", slug="first-page-guide", status=Show.Status.PUBLISHED,
+            source_name="TVmaze", source_id="4015",
+        )
+        WatchlistItem.objects.create(
+            user=user, show=show, status=WatchlistItem.Status.WATCHING,
+            current_season=1, current_episode=31,
+        )
+        fetch_show_episodes.return_value = [{
+            "season": 1, "number": number, "title": f"Episode {number}", "summary": "",
+            "airdate": "2026-01-01", "runtime": 24, "image_url": "",
+        } for number in range(1, 42)]
+        self.client.force_login(user)
+
+        response = self.client.get(show.get_absolute_url())
+
+        self.assertContains(response, "Episode 1")
+        self.assertContains(response, "Episode 25")
+        self.assertNotContains(response, "Episode 26")
+
+    @patch("catalog.views.fetch_show_episodes")
     def test_episode_page_finds_an_overall_episode_beyond_first_25(self, fetch_show_episodes):
         user = get_user_model().objects.create_user(username="guide-member", password="test-password")
         show = Show.objects.create(
