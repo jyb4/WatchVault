@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 from django.urls import reverse
+from pgvector.django import VectorField
 
 
 class Genre(models.Model):
@@ -100,6 +101,16 @@ class SearchIndexEntry(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["source_name", "source_id"], name="unique_search_index_source")]
         indexes = [GinIndex(fields=["title"], name="search_index_title_trgm_idx", opclasses=["gin_trgm_ops"])]
+
+
+class ShowEmbedding(models.Model):
+    """One catalog-grounded semantic document per published show."""
+
+    show = models.OneToOneField(Show, on_delete=models.CASCADE, related_name="semantic_document")
+    source_text = models.TextField()
+    content_hash = models.CharField(max_length=64, db_index=True)
+    embedding = VectorField(dimensions=1536)
+    embedded_at = models.DateTimeField(auto_now=True)
 
 
 class AnimeArc(models.Model):

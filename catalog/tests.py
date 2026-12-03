@@ -7,6 +7,7 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from .models import ExternalSearchCache, Genre, SearchIndexEntry, Show, WatchlistItem
+from .rag import document_hash, show_document
 from .tvmaze import search_shows
 
 
@@ -15,6 +16,20 @@ from .tvmaze import search_shows
     STORAGES={"staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}},
 )
 class CatalogVisibilityTests(TestCase):
+    def test_rag_document_contains_only_show_catalog_details(self):
+        show = Show.objects.create(
+            title="Semantic Show", slug="semantic-show", status=Show.Status.PUBLISHED,
+            synopsis="A smart comedy.", network="Example Network",
+        )
+        show.genres.add(Genre.objects.create(name="Comedy", slug="comedy"))
+
+        document = show_document(show)
+
+        self.assertIn("Title: Semantic Show", document)
+        self.assertIn("Genres: Comedy", document)
+        self.assertIn("Synopsis: A smart comedy.", document)
+        self.assertEqual(len(document_hash(document)), 64)
+
     def test_drafts_are_not_visible_in_public_catalog(self):
         Show.objects.create(title="Unpublished Show", slug="unpublished-show")
         response = self.client.get(reverse("show-list"))

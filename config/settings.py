@@ -85,6 +85,9 @@ LOGIN_REDIRECT_URL = "watchlist"
 LOGOUT_REDIRECT_URL = "home"
 TVMAZE_BASE_URL = os.environ.get("TVMAZE_BASE_URL", "https://api.tvmaze.com").rstrip("/")
 TVMAZE_USER_AGENT = os.environ.get("TVMAZE_USER_AGENT", "WatchVault/0.1")
+OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
+OPENAI_EMBEDDING_MODEL = os.environ.get("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small")
+OPENAI_EMBEDDING_DIMENSIONS = int(os.environ.get("OPENAI_EMBEDDING_DIMENSIONS", "1536"))
 CSRF_TRUSTED_ORIGINS = [origin for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if origin]
 
 if not DEBUG:
