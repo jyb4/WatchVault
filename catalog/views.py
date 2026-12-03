@@ -440,7 +440,7 @@ def episode_page(request, slug):
         "html": render_to_string("catalog/partials/episode_cards.html", {
             "episodes": page_episodes, "show": show, "watchlist_item": watchlist_item,
             "request": request, "user": request.user,
-        }),
+        }, request=request),
         "group_key": selected_group["key"],
         "season": selected_group["episodes"][0]["season"],
         "display_season": selected_group["episodes"][0]["display_season"],

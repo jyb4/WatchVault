@@ -187,6 +187,7 @@ class CatalogVisibilityTests(TestCase):
         self.assertEqual(response.json()["episode"]["number"], 28)
         self.assertContains(response, "Episode 28")
         self.assertContains(response, "Set as current")
+        self.assertContains(response, "csrfmiddlewaretoken")
 
     @patch("catalog.views.fetch_show_episodes")
     def test_episode_page_loads_the_next_batch_without_duplicates(self, fetch_show_episodes):
