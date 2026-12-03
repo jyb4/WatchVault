@@ -170,6 +170,7 @@ class CatalogVisibilityTests(TestCase):
 
     @patch("catalog.views.fetch_show_episodes")
     def test_episode_page_finds_an_overall_episode_beyond_first_25(self, fetch_show_episodes):
+        user = get_user_model().objects.create_user(username="guide-member", password="test-password")
         show = Show.objects.create(
             title="Finder Guide", slug="finder-guide", status=Show.Status.PUBLISHED,
             source_name="TVmaze", source_id="4013",
@@ -178,12 +179,14 @@ class CatalogVisibilityTests(TestCase):
             "season": 1, "number": number, "title": f"Episode {number}", "summary": "",
             "airdate": "2026-01-01", "runtime": 24, "image_url": "",
         } for number in range(1, 51)]
+        self.client.force_login(user)
 
         response = self.client.get(reverse("episode-page", args=[show.slug]), {"overall": "28"})
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["episode"]["number"], 28)
         self.assertContains(response, "Episode 28")
+        self.assertContains(response, "Set as current")
 
     @patch("catalog.views.fetch_show_episodes")
     def test_member_can_set_progress_from_a_verified_episode(self, fetch_show_episodes):

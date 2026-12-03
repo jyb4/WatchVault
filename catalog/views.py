@@ -437,7 +437,8 @@ def episode_page(request, slug):
         watchlist_item = WatchlistItem.objects.filter(user=request.user, show=show).first()
     return JsonResponse({
         "html": render_to_string("catalog/partials/episode_cards.html", {
-            "episodes": page_episodes, "show": show, "watchlist_item": watchlist_item, "request": request,
+            "episodes": page_episodes, "show": show, "watchlist_item": watchlist_item,
+            "request": request, "user": request.user,
         }),
         "group_key": selected_group["key"],
         "season": selected_group["episodes"][0]["season"],
