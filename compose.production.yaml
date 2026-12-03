@@ -3,8 +3,12 @@ services:
     build: .
     command: gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --access-logfile -
     env_file: ${ENV_FILE:-.env.production}
+    environment:
+      WATCHVAULT_CACHE_URL: redis://cache:6379/1
     depends_on:
       db:
+        condition: service_healthy
+      cache:
         condition: service_healthy
     restart: unless-stopped
     ports:
@@ -21,6 +25,16 @@ services:
     restart: unless-stopped
     volumes:
       - postgres_data:/var/lib/postgresql/data
+
+  cache:
+    image: redis:7-alpine
+    command: redis-server --save 60 1 --loglevel warning
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
 
 volumes:
   postgres_data:

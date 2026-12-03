@@ -3,12 +3,16 @@ services:
     build: .
     command: python manage.py runserver 0.0.0.0:8000
     env_file: .env
+    environment:
+      WATCHVAULT_CACHE_URL: redis://cache:6379/1
     volumes:
       - .:/app
     ports:
       - "8000:8000"
     depends_on:
       db:
+        condition: service_healthy
+      cache:
         condition: service_healthy
 
   db:
@@ -24,6 +28,15 @@ services:
       retries: 10
     volumes:
       - postgres_data:/var/lib/postgresql/data
+
+  cache:
+    image: redis:7-alpine
+    command: redis-server --save 60 1 --loglevel warning
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   graph:
     image: neo4j:5-community

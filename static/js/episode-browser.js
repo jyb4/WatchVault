@@ -4,6 +4,15 @@
     const pageUrl = browser.dataset.episodePageUrl;
     const panels = () => [...browser.querySelectorAll("[data-season-panel]")];
     const controls = (panel) => panel.querySelector("[data-episode-page-controls]");
+    const loading = (panel) => panel.querySelector("[data-episode-loading]");
+    let seasonController;
+    let seasonRequestId = 0;
+
+    const setLoading = (panel, isLoading) => {
+      const status = loading(panel);
+      if (status) status.hidden = !isLoading;
+      panel.classList.toggle("is-loading", isLoading);
+    };
 
     const renderPage = (panel, data, { replace = false, focus = false } = {}) => {
       const list = panel.querySelector("[data-episode-list]");
@@ -21,27 +30,42 @@
       }
     };
 
-    const requestPage = async (panel, { overall, offset = 0, replace = false, focus = false } = {}) => {
+    const fetchPage = async (panel, { overall, offset = 0, signal } = {}) => {
       const params = new URLSearchParams();
       if (overall) params.set("overall", overall);
       else {
         params.set("season", panel.dataset.sourceSeason);
         params.set("offset", offset);
       }
-      const response = await fetch(`${pageUrl}?${params.toString()}`, { headers: { Accept: "application/json" } });
+      const response = await fetch(`${pageUrl}?${params.toString()}`, {
+        headers: { Accept: "application/json" }, signal,
+      });
       const data = await response.json().catch(() => null);
       if (!response.ok || !data) throw new Error(data?.detail || "We could not load more episodes.");
-      renderPage(panel, data, { replace, focus });
       return data;
     };
 
     const activate = async (group) => {
       const panel = panels().find((item) => item.dataset.seasonPanel === group);
       if (!panel) return;
+      seasonController?.abort();
+      const requestId = ++seasonRequestId;
       panels().forEach((item) => { item.hidden = item !== panel; });
       if (picker) picker.value = group;
       if (panel.dataset.episodeLoaded !== "true") {
-        try { await requestPage(panel, { replace: true }); } catch (_) { /* Keep the guide usable if loading fails. */ }
+        seasonController = new AbortController();
+        setLoading(panel, true);
+        try {
+          const data = await fetchPage(panel, { signal: seasonController.signal });
+          if (requestId === seasonRequestId) renderPage(panel, data, { replace: true });
+        } catch (error) {
+          if (error.name !== "AbortError" && requestId === seasonRequestId) {
+            loading(panel).textContent = "We could not load this season. Please try again.";
+            loading(panel).hidden = false;
+          }
+        } finally {
+          if (requestId === seasonRequestId) setLoading(panel, false);
+        }
       }
     };
 
@@ -53,7 +77,8 @@
       button.disabled = true;
       button.textContent = "Loading episodes…";
       try {
-        await requestPage(panel, { offset: Number(panel.dataset.episodeOffset || 0) });
+        const data = await fetchPage(panel, { offset: Number(panel.dataset.episodeOffset || 0) });
+        renderPage(panel, data);
       } catch (_) {
         button.textContent = "Try loading episodes again";
       } finally {
@@ -81,9 +106,7 @@
         lookupController?.abort();
         lookupController = new AbortController();
         try {
-          const response = await fetch(`${pageUrl}?overall=${overallNumber}`, { headers: { Accept: "application/json" }, signal: lookupController.signal });
-          const data = await response.json().catch(() => null);
-          if (!response.ok || !data) throw new Error(data?.detail || "That episode number is not available in this guide.");
+          const data = await fetchPage(null, { overall: overallNumber, signal: lookupController.signal });
           preview.textContent = `Episode ${overallNumber} → ${data.episode.group_label}, Episode ${data.episode.number}: ${data.episode.title}`;
           const panel = panels().find((item) => item.dataset.seasonPanel === data.group_key);
           if (!panel) return;
