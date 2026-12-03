@@ -104,11 +104,11 @@
       if (!button || button.disabled) return;
       const originalLabel = button.textContent;
       button.disabled = true;
-      button.textContent = form.dataset.watchlistAction === "remove"
-        ? "Removing…"
-        : form.dataset.watchlistAction === "episode-set" && form.closest(".episode-card")?.classList.contains("is-current")
+      if (form.dataset.watchlistAction !== "remove") {
+        button.textContent = form.dataset.watchlistAction === "episode-set" && form.closest(".episode-card")?.classList.contains("is-current")
           ? "Removing…"
           : "Saving…";
+      }
       try {
         const formData = new FormData(form);
         if (button.name) formData.append(button.name, button.value);
@@ -126,7 +126,6 @@
           card?.classList.add("is-leaving");
           updateSavedShowCount(-1);
           window.setTimeout(() => card?.remove(), 220);
-          announce("Removed from My List.");
         } else if (action === "add") {
           if (form.matches("[data-hero-watchlist]")) {
             const saved = document.createElement("a");
