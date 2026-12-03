@@ -198,7 +198,7 @@ class CatalogVisibilityTests(TestCase):
         fetch_show_episodes.return_value = [{
             "season": 1, "number": number, "title": f"Episode {number}", "summary": "",
             "airdate": "2026-01-01", "runtime": 24, "image_url": "",
-        } for number in range(1, 52)]
+        } for number in range(1, 42)]
 
         response = self.client.get(
             reverse("episode-page", args=[show.slug]), {"season": 1, "offset": 25}
@@ -208,7 +208,8 @@ class CatalogVisibilityTests(TestCase):
         payload = response.json()
         self.assertIn("Episode 26", payload["html"])
         self.assertNotIn("Episode 25</h3>", payload["html"])
-        self.assertEqual(payload["next_offset"], 50)
+        self.assertEqual(payload["next_offset"], 41)
+        self.assertFalse(payload["has_more"])
 
     @patch("catalog.views.fetch_show_episodes")
     def test_member_can_set_progress_from_a_verified_episode(self, fetch_show_episodes):

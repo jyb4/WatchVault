@@ -238,4 +238,4 @@ button, input, select { font:inherit; }
 
 /* The current badge is controlled in place when an episode changes. */
 .episode-current-label[hidden] { display:none; }
-.episode-page-controls { display:flex; justify-content:center; margin-top:1rem; }.episode-page-controls button { min-height:42px; padding:.65rem 1rem; border:1px solid var(--line); border-radius:9px; background:var(--slate-800); color:var(--ink); font:800 .78rem "DM Sans",sans-serif; cursor:pointer; }.episode-page-controls button:hover { border-color:var(--accent); color:var(--accent-strong); }
+.episode-page-controls { display:flex; justify-content:center; margin-top:1rem; }.episode-page-controls[hidden] { display:none; }.episode-page-controls button { min-height:42px; padding:.65rem 1rem; border:1px solid var(--line); border-radius:9px; background:var(--slate-800); color:var(--ink); font:800 .78rem "DM Sans",sans-serif; cursor:pointer; }.episode-page-controls button:hover { border-color:var(--accent); color:var(--accent-strong); }
