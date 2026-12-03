@@ -15,6 +15,15 @@
     notice.dismissTimer = window.setTimeout(() => notice.classList.remove("is-visible"), 2600);
   };
 
+  const updateSavedShowCount = (change) => {
+    const count = document.querySelector("[data-watchlist-saved-count]");
+    const label = document.querySelector("[data-watchlist-saved-label]");
+    if (!count || !label) return;
+    const nextCount = Math.max(0, (Number.parseInt(count.textContent, 10) || 0) + change);
+    count.textContent = String(nextCount);
+    label.textContent = `saved show${nextCount === 1 ? "" : "s"}`;
+  };
+
   const updateDetail = (data) => {
     let summary = document.querySelector("[data-detail-progress]");
     if (!summary) {
@@ -95,7 +104,11 @@
       if (!button || button.disabled) return;
       const originalLabel = button.textContent;
       button.disabled = true;
-      button.textContent = form.dataset.watchlistAction === "episode-set" && form.closest(".episode-card")?.classList.contains("is-current") ? "Removing…" : "Saving…";
+      button.textContent = form.dataset.watchlistAction === "remove"
+        ? "Removing…"
+        : form.dataset.watchlistAction === "episode-set" && form.closest(".episode-card")?.classList.contains("is-current")
+          ? "Removing…"
+          : "Saving…";
       try {
         const formData = new FormData(form);
         if (button.name) formData.append(button.name, button.value);
@@ -111,6 +124,7 @@
         if (action === "remove") {
           const card = form.closest("[data-watchlist-card]");
           card?.classList.add("is-leaving");
+          updateSavedShowCount(-1);
           window.setTimeout(() => card?.remove(), 220);
           announce("Removed from My List.");
         } else if (action === "add") {

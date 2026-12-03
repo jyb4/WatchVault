@@ -73,6 +73,17 @@ class CatalogVisibilityTests(TestCase):
         self.assertRedirects(response, reverse("watchlist"))
         self.assertTrue(get_user_model().objects.filter(username="new-member").exists())
 
+    def test_watchlist_uses_the_signed_in_members_name_and_count(self):
+        user = get_user_model().objects.create_user(username="Jordan", password="test-password")
+        show = Show.objects.create(title="Saved Show", slug="saved-show", status=Show.Status.PUBLISHED)
+        WatchlistItem.objects.create(user=user, show=show)
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("watchlist"))
+
+        self.assertContains(response, "Jordan's Watchlist")
+        self.assertContains(response, "1</strong><span data-watchlist-saved-label>saved show")
+
     def test_member_can_track_status_and_progress_for_own_show(self):
         user = get_user_model().objects.create_user(username="viewer", password="test-password")
         show = Show.objects.create(title="Tracked Show", slug="tracked-show", status=Show.Status.PUBLISHED)
