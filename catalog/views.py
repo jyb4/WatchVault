@@ -24,6 +24,44 @@ from .tvmaze import fetch_show, fetch_show_episodes, search_shows as search_tvma
 
 EPISODE_PAGE_SIZE = 25
 
+QUERY_GENRE_SIGNALS = {
+    "horror": {"horror"},
+    "comedy": {"comedy"},
+    "crime": {"crime"},
+    "drama": {"drama"},
+    "fantasy": {"fantasy"},
+    "sci-fi": {"science-fiction"},
+    "science fiction": {"science-fiction"},
+    "thriller": {"thriller"},
+    "mystery": {"mystery"},
+    "romance": {"romance"},
+    "anime": {"anime"},
+}
+
+MOOD_SIGNALS = {
+    "dark": {"dark", "murder", "killer", "evil", "violent", "death", "supernatural"},
+    "horror": {"horror", "haunted", "demon", "ghost", "monster", "zombie", "vampire", "terror"},
+    "funny": {"funny", "comedy", "humor", "humour", "hilarious"},
+    "comedy": {"funny", "comedy", "humor", "humour", "hilarious"},
+}
+
+
+def _hybrid_guide_score(match, query):
+    """Combine semantic similarity with explicit genre and mood evidence."""
+    normalized_query = query.casefold()
+    requested_genres = set().union(*(
+        genres for signal, genres in QUERY_GENRE_SIGNALS.items() if signal in normalized_query
+    )) if any(signal in normalized_query for signal in QUERY_GENRE_SIGNALS) else set()
+    genres = {genre.name.casefold() for genre in match.show.genres.all()}
+    semantic_score = max(0, 1 - float(match.distance)) * 0.6
+    genre_score = 0.3 if requested_genres.intersection(genres) else 0
+    show_text = match.source_text.casefold()
+    mood_words = set().union(*(
+        words for signal, words in MOOD_SIGNALS.items() if signal in normalized_query
+    )) if any(signal in normalized_query for signal in MOOD_SIGNALS) else set()
+    mood_score = 0.1 if any(word in show_text for word in mood_words) else 0
+    return semantic_score + genre_score + mood_score
+
 
 def signup(request):
     next_url = request.POST.get("next") or request.GET.get("next", "")
@@ -55,11 +93,16 @@ def semantic_guide(request):
         else:
             try:
                 query_embedding = create_embedding(query)
-                matches = list(ShowEmbedding.objects.filter(show__status=Show.Status.PUBLISHED).select_related(
+                candidates = list(ShowEmbedding.objects.filter(show__status=Show.Status.PUBLISHED).select_related(
                     "show"
                 ).prefetch_related("show__genres").annotate(
                     distance=CosineDistance("embedding", query_embedding),
-                ).order_by("distance")[:5])
+                ).order_by("distance")[:40])
+                matches = sorted(
+                    candidates,
+                    key=lambda match: _hybrid_guide_score(match, query),
+                    reverse=True,
+                )[:5]
                 if matches:
                     answer = create_guide_answer(query, matches)
                     usage_key = f"ai-guide:{request.user.pk}:{timezone.localdate().isoformat()}"
