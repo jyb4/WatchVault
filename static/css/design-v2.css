@@ -80,6 +80,7 @@ button, input, select { font:inherit; }
 .ref-poster-card, .catalog-card-grid .home-show-card, .external-results .show-card { min-width:0; overflow:hidden; border:1px solid var(--line-soft); border-radius:12px; background:var(--slate-900); color:var(--ink); text-decoration:none; box-shadow:0 8px 22px rgba(0,0,0,.16); transition:transform .18s,border-color .18s,background .18s; }
 .ref-poster-card:hover, .catalog-card-grid .home-show-card:hover, .external-results .show-card:hover { transform:translateY(-4px); border-color:#6474a0; background:var(--slate-850); }
 .ref-poster-art, .home-card-art { position:relative; display:block; aspect-ratio:2/2.85; overflow:hidden; background:linear-gradient(145deg,#27314a,#121722); }
+.ref-poster-art picture, .ref-trend-art picture, .up-next-art picture { display:block; width:100%; height:100%; }
 .ref-poster-art img, .home-card-art img, .show-card img { display:block; width:100%; height:100%; object-fit:cover; }
 .ref-poster-fallback, .detail-art>span, .episode-art>span { display:grid; width:100%; height:100%; place-items:center; background:linear-gradient(145deg,#283653,#121722); color:var(--accent-strong); font:800 2rem "Manrope",sans-serif; }
 .ref-poster-rating, .rating-badge { position:absolute; top:.5rem; left:.5rem; z-index:1; padding:.24rem .42rem; border:1px solid rgba(244,196,92,.28); border-radius:6px; background:rgba(9,11,16,.88); color:var(--star); font-size:.68rem; font-weight:800; }

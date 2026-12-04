@@ -3,6 +3,7 @@ from . import views
 
 urlpatterns = [
     path("", views.HomeView.as_view(), name="home"),
+    path("art/home/<slug:slug>.webp", views.home_card_poster, name="home-card-poster"),
     path("shows/", views.ShowListView.as_view(), name="show-list"),
     path("guide/", views.semantic_guide, name="semantic-guide"),
     path("api/guide/", views.semantic_guide_api, name="semantic-guide-api"),

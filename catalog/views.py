@@ -7,7 +7,7 @@ import re
 from difflib import SequenceMatcher
 
 from django.db.models import F, Q
-from django.http import HttpResponseBadRequest, JsonResponse
+from django.http import FileResponse, HttpResponseBadRequest, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -18,11 +18,23 @@ from django.views.generic import DetailView, ListView
 from pgvector.django import CosineDistance
 from .models import SearchIndexEntry, Show, ShowEmbedding, WatchlistItem
 from .forms import WatchVaultSignupForm
+from .posters import home_card_poster_path
 from .rag import EmbeddingError, create_embedding, create_guide_answer
 from .tvmaze import fetch_show, fetch_show_episodes, search_shows as search_tvmaze_shows, upsert_show
 
 
 EPISODE_PAGE_SIZE = 25
+
+
+def home_card_poster(request, slug):
+    """Serve the cached, desktop-only homepage card image for a show."""
+    show = get_object_or_404(Show, slug=slug, status=Show.Status.PUBLISHED)
+    poster_path = home_card_poster_path(show)
+    if poster_path is None:
+        return HttpResponseRedirect(show.poster_url)
+    response = FileResponse(poster_path.open("rb"), content_type="image/webp")
+    response["Cache-Control"] = "public, max-age=2592000, immutable"
+    return response
 
 QUERY_GENRE_SIGNALS = {
     "horror": {"horror"},
