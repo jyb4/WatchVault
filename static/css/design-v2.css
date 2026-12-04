@@ -182,6 +182,20 @@ button, input, select { font:inherit; }
   .live-result img { width:46px; height:60px; }
   .auth-form .vault-button, .auth-switch { min-height:46px; }
   .form-field input { min-height:48px; font-size:1rem; }
+
+  /* Keep the episode guide dense enough to browse comfortably on a phone. */
+  .episode-browser { padding:1.5rem 0 2.8rem; }
+  .episode-browser-heading { margin-bottom:1rem; }
+  .episode-browser-heading > div > p:not(.eyebrow) { margin:.45rem 0 0; font-size:.83rem; line-height:1.45; }
+  .episode-list { gap:.55rem; }
+  .episode-card { grid-template-columns:96px minmax(0,1fr); grid-template-rows:auto auto; align-items:start; gap:.45rem .7rem; padding:.55rem; border-radius:10px; }
+  .episode-art { grid-row:1 / span 2; width:96px; aspect-ratio:16/9; }
+  .episode-copy { min-width:0; }
+  .episode-copy h3 { margin:.16rem 0 0; font-size:.9rem; line-height:1.22; }
+  .episode-copy .episode-kicker { gap:.28rem; font-size:.62rem; line-height:1.35; }
+  .episode-copy p:not(.episode-kicker), .episode-copy small { display:none; }
+  .episode-action { grid-column:2; grid-row:2; justify-self:start; align-self:end; }
+  .episode-action button, .episode-action a { width:auto; min-height:34px; padding:.38rem .6rem; border-radius:8px; font-size:.7rem; }
 }
 
 @media (max-width:380px) {
@@ -194,6 +208,10 @@ button, input, select { font:inherit; }
   .ref-poster-viewport { grid-auto-columns:70vw; }
   .show-detail { padding-inline:1rem; }
   .show-detail .detail-art { width:min(67vw,225px); }
+  .episode-card { grid-template-columns:82px minmax(0,1fr); gap:.4rem .6rem; padding:.48rem; }
+  .episode-art { width:82px; }
+  .episode-copy h3 { font-size:.83rem; }
+  .episode-action button, .episode-action a { min-height:32px; padding:.32rem .48rem; font-size:.65rem; }
 }
 
 /* Mobile show profiles use the poster as the visual anchor. */
