@@ -99,5 +99,13 @@ def create_guide_answer(query, matches):
         raise EmbeddingError("Could not reach WatchVault's AI guide. Please try again.") from error
     answer = (payload.get("output_text") or "").strip()
     if not answer:
+        for item in payload.get("output", []):
+            for content in item.get("content", []):
+                if content.get("type") == "output_text" and content.get("text"):
+                    answer = content["text"].strip()
+                    break
+            if answer:
+                break
+    if not answer:
         raise EmbeddingError("WatchVault did not receive a recommendation. Please try again.")
     return answer
