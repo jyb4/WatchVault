@@ -88,7 +88,10 @@ def _guide_response_for(user, query):
             error = "Use at least three characters so WatchVault can understand the request."
         elif len(query) > 300:
             error = "Keep your question under 300 characters."
-        elif cache.get(f"ai-guide:{user.pk}:{timezone.localdate().isoformat()}", 0) >= settings.AI_GUIDE_DAILY_LIMIT:
+        elif (
+            settings.AI_GUIDE_DAILY_LIMIT > 0
+            and cache.get(f"ai-guide:{user.pk}:{timezone.localdate().isoformat()}", 0) >= settings.AI_GUIDE_DAILY_LIMIT
+        ):
             error = "AI Guide is unavailable right now. Please try again tomorrow."
         else:
             try:
