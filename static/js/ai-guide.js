@@ -5,7 +5,7 @@
   const backdrop = document.querySelector("[data-ai-guide-backdrop]");
   const closeButton = drawer.querySelector("[data-ai-guide-close]");
   const form = drawer.querySelector("[data-ai-guide-form]");
-  const input = drawer.querySelector("textarea[name='q']");
+  const input = drawer.querySelector("input[name='q']");
   const log = drawer.querySelector("[data-ai-guide-log]");
   const welcome = log.innerHTML;
   let activeTopic = "";
@@ -41,7 +41,7 @@
   backdrop.addEventListener("click", () => setOpen(false));
   document.addEventListener("keydown", (event) => { if (event.key === "Escape") setOpen(false); });
   input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && !event.shiftKey) {
+    if (event.key === "Enter") {
       event.preventDefault();
       form.requestSubmit();
     }
