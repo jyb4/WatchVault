@@ -6,12 +6,20 @@
   const closeButton = drawer.querySelector("[data-ai-guide-close]");
   const form = drawer.querySelector("[data-ai-guide-form]");
   const input = drawer.querySelector("textarea[name='q']");
-  const status = drawer.querySelector("[data-ai-guide-status]");
-  const answer = drawer.querySelector("[data-ai-guide-answer]");
-  const answerText = drawer.querySelector("[data-ai-guide-answer-text]");
-  const sources = drawer.querySelector("[data-ai-guide-sources]");
-  const cards = drawer.querySelector("[data-ai-guide-cards]");
+  const log = drawer.querySelector("[data-ai-guide-log]");
+  const welcome = log.innerHTML;
 
+  const scrollToNewest = () => { log.scrollTop = log.scrollHeight; };
+  const addMessage = (kind, text = "") => {
+    const message = document.createElement("article");
+    message.className = `ask-vault-message ${kind}`;
+    const paragraph = document.createElement("p");
+    paragraph.textContent = text;
+    message.append(paragraph);
+    log.append(message);
+    scrollToNewest();
+    return message;
+  };
   const setOpen = (open) => {
     drawer.classList.toggle("is-open", open);
     drawer.setAttribute("aria-hidden", String(!open));
@@ -21,10 +29,7 @@
     if (open) input.focus();
     else {
       form.reset();
-      status.textContent = "";
-      answer.hidden = true;
-      sources.hidden = true;
-      cards.innerHTML = "";
+      log.innerHTML = welcome;
     }
   };
   trigger.addEventListener("click", () => setOpen(true));
@@ -39,29 +44,38 @@
   });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    const query = input.value.trim();
     const submit = form.querySelector("button[type='submit']");
-    if (submit.disabled) return;
+    if (!query || submit.disabled) return;
+    addMessage("user", query);
+    input.value = "";
     submit.disabled = true;
-    submit.textContent = "Finding shows…";
-    status.textContent = "Searching WatchVault…";
-    answer.hidden = true;
-    sources.hidden = true;
+    const pending = addMessage("assistant is-loading", "Finding shows in the Vault…");
     try {
       const response = await fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin", headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" } });
       const data = await response.json().catch(() => null);
       if (!response.ok || !data) throw new Error("WatchVault could not answer that right now.");
       if (data.error) throw new Error(data.error);
-      answerText.textContent = data.answer;
-      cards.innerHTML = data.cards;
-      answer.hidden = !data.answer;
-      sources.hidden = !data.cards;
-      status.textContent = "";
-      document.dispatchEvent(new CustomEvent("image-fallback:content-added", { detail: cards }));
+      pending.classList.remove("is-loading");
+      pending.innerHTML = "";
+      const text = document.createElement("p");
+      text.textContent = data.answer;
+      pending.append(text);
+      if (data.cards) {
+        const sources = document.createElement("section");
+        sources.className = "ask-vault-sources";
+        sources.innerHTML = '<p class="eyebrow">BASED ON THESE SHOWS</p><div class="premium-grid catalog-card-grid ask-vault-cards"></div>';
+        sources.querySelector(".ask-vault-cards").innerHTML = data.cards;
+        pending.append(sources);
+        document.dispatchEvent(new CustomEvent("image-fallback:content-added", { detail: sources }));
+      }
     } catch (error) {
-      status.textContent = error.message || "WatchVault could not answer that right now.";
+      pending.classList.remove("is-loading");
+      pending.textContent = error.message || "WatchVault could not answer that right now.";
     } finally {
       submit.disabled = false;
-      submit.textContent = "Ask WatchVault";
+      input.focus();
+      scrollToNewest();
     }
   });
 })();
