@@ -274,6 +274,16 @@ button, input, select { font:inherit; }
   .ask-vault-drawer { right:max(.55rem, env(safe-area-inset-right)); bottom:max(.55rem, env(safe-area-inset-bottom)); left:max(.55rem, env(safe-area-inset-left)); height:min(78dvh,680px); }
   .ref-footer { padding-bottom:5.75rem; }
 }
+
+/* Mobile episode guide: readable details without a long, crowded first load. */
+@media (max-width:720px) {
+  .episode-card { grid-template-columns:112px minmax(0,1fr); gap:.6rem .8rem; padding:.65rem; }
+  .episode-art { width:112px; }
+  .episode-copy h3 { font-size:.95rem; line-height:1.28; }
+  .episode-copy p:not(.episode-kicker) { display:-webkit-box; overflow:hidden; margin:.3rem 0 0; color:var(--muted); font-size:.76rem; line-height:1.4; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+  .episode-copy small { display:block; margin-top:.28rem; color:var(--muted); font-size:.7rem; }
+  .episode-action button, .episode-action a { min-height:36px; padding:.4rem .68rem; font-size:.72rem; }
+}
 .ref-trend-fallback, .external-poster-fallback { display:grid; width:100%; height:100%; place-items:center; background:linear-gradient(145deg,#283653,#121722); color:var(--accent-strong); font:800 1.1rem "Manrope",sans-serif; }.external-poster-art { display:block; aspect-ratio:2/2.85; overflow:hidden; background:var(--slate-800); }.external-poster-art img { display:block; width:100%; height:100%; object-fit:cover; }
 .episode-loading { display:flex; min-height:96px; align-items:center; justify-content:center; padding:1.25rem 0; }.episode-loading span { display:none; }.episode-loading small { color:var(--muted-strong); font-size:.82rem; }.episode-loading button { margin-left:.7rem; }
 

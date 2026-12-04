@@ -7,6 +7,9 @@
     const loading = (panel) => panel.querySelector("[data-episode-loading]");
     const loadingMessage = (panel) => panel.querySelector("[data-episode-loading-message]");
     const retryButton = (panel) => panel.querySelector("[data-retry-episode-load]");
+    const compactMobileGuide = window.matchMedia("(max-width: 720px)").matches;
+    const episodePageSize = compactMobileGuide ? 12 : 25;
+    const loadMoreLabel = `Load ${episodePageSize} more episodes`;
     let seasonController;
     let seasonRequestId = 0;
 
@@ -40,7 +43,11 @@
       panel.dataset.episodeLoaded = "true";
       panel.dataset.episodeOffset = data.next_offset;
       const more = controls(panel);
-      if (more) more.hidden = !data.has_more;
+      if (more) {
+        more.hidden = !data.has_more;
+        const button = more.querySelector("[data-load-more-episodes]");
+        if (button) button.textContent = loadMoreLabel;
+      }
       if (focus && data.episode) {
         const target = list.querySelector(`[data-overall-episode='${data.episode.overall_number}']`);
         target?.classList.add("is-overall-target");
@@ -55,6 +62,7 @@
         params.set("season", panel.dataset.sourceSeason);
         params.set("offset", offset);
       }
+      if (compactMobileGuide) params.set("limit", episodePageSize);
       const response = await fetch(`${pageUrl}?${params.toString()}`, {
         headers: { Accept: "application/json" }, signal,
       });
@@ -89,6 +97,25 @@
     };
 
     picker?.addEventListener("change", () => { activate(picker.value); });
+
+    // The initial page is rendered on the server for desktop. On a phone,
+    // keep the first look at the guide shorter before any extra pages load.
+    if (compactMobileGuide) {
+      panels().forEach((panel) => {
+        const list = panel.querySelector("[data-episode-list]");
+        const cards = [...list.querySelectorAll(".episode-card")];
+        if (cards.length <= episodePageSize) return;
+        cards.slice(episodePageSize).forEach((card) => card.remove());
+        panel.dataset.episodeOffset = String(episodePageSize);
+        const more = controls(panel);
+        if (more) {
+          more.hidden = false;
+          const button = more.querySelector("[data-load-more-episodes]");
+          if (button) button.textContent = loadMoreLabel;
+        }
+      });
+    }
+
     browser.addEventListener("click", async (event) => {
       const retry = event.target.closest("[data-retry-episode-load]");
       if (retry) {
@@ -110,7 +137,7 @@
         button.textContent = "Try loading episodes again";
       } finally {
         button.disabled = false;
-        if (!didFail && button.isConnected && !button.closest("[hidden]")) button.textContent = "Load 25 more episodes";
+        if (!didFail && button.isConnected && !button.closest("[hidden]")) button.textContent = loadMoreLabel;
       }
     });
 

@@ -581,6 +581,8 @@ class ShowDetailView(DetailView):
 def episode_page(request, slug):
     """Return one compact episode-guide page, or the page containing an overall episode."""
     show = get_object_or_404(Show, slug=slug, status=Show.Status.PUBLISHED)
+    # Phones request a smaller page so the guide stays practical to scan.
+    page_size = 12 if request.GET.get("limit") == "12" else EPISODE_PAGE_SIZE
     if not (show.source_name == "TVmaze" and show.source_id):
         return JsonResponse({"detail": "Episode information is not available."}, status=404)
     episodes = fetch_show_episodes(show.source_id)
@@ -599,7 +601,7 @@ def episode_page(request, slug):
         if selected_entry is None:
             return JsonResponse({"detail": "That episode number is not available in this guide."}, status=404)
         selected_group = next(group for group in groups if group["key"] == selected_entry["group_key"])
-        offset = (selected_group["episodes"].index(selected_entry) // EPISODE_PAGE_SIZE) * EPISODE_PAGE_SIZE
+        offset = (selected_group["episodes"].index(selected_entry) // page_size) * page_size
     else:
         try:
             season = int(request.GET.get("season", ""))
@@ -610,7 +612,7 @@ def episode_page(request, slug):
         if selected_group is None:
             return JsonResponse({"detail": "That season is not available in this guide."}, status=404)
     offset = min(offset, max(0, len(selected_group["episodes"]) - 1))
-    page_episodes = selected_group["episodes"][offset:offset + EPISODE_PAGE_SIZE]
+    page_episodes = selected_group["episodes"][offset:offset + page_size]
     watchlist_item = None
     if request.user.is_authenticated:
         watchlist_item = WatchlistItem.objects.filter(user=request.user, show=show).first()
