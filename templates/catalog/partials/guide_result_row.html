@@ -8,5 +8,4 @@
     <small>{% for genre in show.genres.all|slice:":3" %}{{ genre.name }}{% if not forloop.last %} · {% endif %}{% empty %}TV series{% endfor %}</small>
     <em>★ {% if show.external_rating %}{{ show.external_rating }}{% else %}Not rated{% endif %}</em>
   </span>
-  <span class="ask-vault-result-arrow" aria-hidden="true">›</span>
 </a>
