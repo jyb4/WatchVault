@@ -73,12 +73,17 @@ REFINEMENT_REQUESTS = (
 )
 
 
+def _requested_guide_genres(query):
+    normalized_query = query.casefold()
+    return set().union(*(
+        genres for signal, genres in QUERY_GENRE_SIGNALS.items() if signal in normalized_query
+    )) if any(signal in normalized_query for signal in QUERY_GENRE_SIGNALS) else set()
+
+
 def _hybrid_guide_score(match, query):
     """Combine semantic similarity with explicit genre and mood evidence."""
     normalized_query = query.casefold()
-    requested_genres = set().union(*(
-        genres for signal, genres in QUERY_GENRE_SIGNALS.items() if signal in normalized_query
-    )) if any(signal in normalized_query for signal in QUERY_GENRE_SIGNALS) else set()
+    requested_genres = _requested_guide_genres(query)
     genres = {genre.name.casefold() for genre in match.show.genres.all()}
     semantic_score = max(0, 1 - float(match.distance)) * 0.6
     genre_score = 0.3 if requested_genres.intersection(genres) else 0
@@ -145,6 +150,14 @@ def _guide_response_for(user, query, context_query="", shown_ids=None):
                 search_query, mode = _guide_search_plan(query, context_query)
                 query_embedding = create_embedding(search_query)
                 embedding_queryset = ShowEmbedding.objects.filter(show__status=Show.Status.PUBLISHED)
+                required_genres = _requested_guide_genres(
+                    context_query if mode != "new" else search_query
+                )
+                if required_genres:
+                    genre_filter = Q()
+                    for genre_name in required_genres:
+                        genre_filter |= Q(show__genres__name__iexact=genre_name)
+                    embedding_queryset = embedding_queryset.filter(genre_filter).distinct()
                 if mode != "new" and shown_ids:
                     embedding_queryset = embedding_queryset.exclude(show_id__in=shown_ids)
                 candidates = list(embedding_queryset.select_related(
