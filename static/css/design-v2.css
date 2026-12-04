@@ -71,7 +71,7 @@ button, input, select { font:inherit; }
 .ref-section-head { display:flex; align-items:end; justify-content:space-between; gap:1rem; margin-bottom:1.1rem; }
 .ref-section h2, .episode-browser h2, .vault-empty h2, .results-heading { margin:0; color:var(--ink); font:800 clamp(1.55rem,2.8vw,2.25rem)/1.05 "Manrope",sans-serif; letter-spacing:-.055em; }
 .ref-section-kicker.red { color:var(--accent-strong)!important; }
-.ref-poster-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:1rem; }
+.ref-poster-grid { display:grid; grid-template-columns:repeat(6,210px); justify-content:space-between; gap:1rem; }
 .ref-poster-rail { position:relative; }
 .ref-poster-viewport { display:grid; grid-auto-flow:column; grid-auto-columns:calc((100% - 5rem)/6); gap:1rem; overflow:hidden; scroll-behavior:smooth; }
 .ref-row-arrow, .rail-arrow { position:absolute; z-index:2; top:42%; box-shadow:0 10px 25px rgba(0,0,0,.32); }
