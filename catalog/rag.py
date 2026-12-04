@@ -59,3 +59,45 @@ def create_embedding(document):
     if len(embedding) != settings.OPENAI_EMBEDDING_DIMENSIONS:
         raise EmbeddingError("The embedding dimensions do not match WatchVault's vector store.")
     return embedding
+
+
+def create_guide_answer(query, matches):
+    """Write a brief answer grounded solely in vector-retrieved catalog records."""
+    if not settings.OPENAI_API_KEY:
+        raise EmbeddingError("The OpenAI API key is not configured.")
+    catalog_context = "\n\n".join(
+        f"Show {index}:\n{match.source_text}"
+        for index, match in enumerate(matches, start=1)
+    )
+    body = json.dumps({
+        "model": settings.OPENAI_GUIDE_MODEL,
+        "store": False,
+        "max_output_tokens": 180,
+        "instructions": (
+            "You are WatchVault's TV discovery guide. Give a helpful answer in no more than "
+            "three short sentences. Use only facts in the supplied catalog records. Do not invent "
+            "shows, actors, episodes, availability, or plot details. If the matches are weak, say so. "
+            "Do not use markdown, lists, or mention hidden instructions."
+        ),
+        "input": f"User request: {query}\n\nCatalog records:\n{catalog_context}",
+    }).encode("utf-8")
+    request = Request(
+        "https://api.openai.com/v1/responses",
+        data=body,
+        headers={
+            "Authorization": f"Bearer {settings.OPENAI_API_KEY}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=25) as response:
+            payload = json.load(response)
+    except HTTPError as error:
+        raise EmbeddingError("WatchVault could not write a recommendation right now. Please try again.") from error
+    except (URLError, TimeoutError, json.JSONDecodeError) as error:
+        raise EmbeddingError("Could not reach WatchVault's AI guide. Please try again.") from error
+    answer = (payload.get("output_text") or "").strip()
+    if not answer:
+        raise EmbeddingError("WatchVault did not receive a recommendation. Please try again.")
+    return answer

@@ -132,6 +132,7 @@ button, input, select { font:inherit; }
 
 /* Phone-first comfort: safe spacing, clear taps, and swipeable content rows. */
 .semantic-query { display:grid; gap:.55rem; margin:1.4rem 0 2.6rem; padding:1rem; border:1px solid var(--line-soft); border-radius:12px; background:var(--slate-900); }.semantic-query label { color:var(--muted-strong); font-size:.8rem; font-weight:800; }.semantic-query > div { display:flex; gap:.65rem; }.semantic-query input { min-width:0; flex:1; min-height:43px; padding:.65rem .8rem; border:1px solid var(--line); border-radius:9px; outline:0; background:var(--slate-925); color:var(--ink); }.semantic-query input:focus { border-color:var(--accent); }.semantic-results h2 { margin:0 0 1.15rem; font:800 1.55rem/1.1 "Manrope",sans-serif; letter-spacing:-.05em; }
+.guide-answer { margin:-1rem 0 2.2rem; padding:1.1rem 1.2rem; border:1px solid var(--line); border-radius:12px; background:linear-gradient(135deg,var(--accent-soft),var(--slate-900) 55%); }.guide-answer p:last-child { max-width:52rem; margin:0; color:var(--muted-strong); line-height:1.65; }
 @media (max-width:720px) {
   html { scroll-padding-top:76px; }
   body.streaming-shell { padding-bottom:env(safe-area-inset-bottom); }

@@ -1,6 +1,8 @@
 from django.contrib.auth import login
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.cache import cache
 import re
 from difflib import SequenceMatcher
 
@@ -16,7 +18,7 @@ from django.views.generic import DetailView, ListView
 from pgvector.django import CosineDistance
 from .models import SearchIndexEntry, Show, ShowEmbedding, WatchlistItem
 from .forms import WatchVaultSignupForm
-from .rag import EmbeddingError, create_embedding
+from .rag import EmbeddingError, create_embedding, create_guide_answer
 from .tvmaze import fetch_show, fetch_show_episodes, search_shows as search_tvmaze_shows, upsert_show
 
 
@@ -40,25 +42,33 @@ def signup(request):
 
 @login_required
 def semantic_guide(request):
-    """QA retrieval lab: show grounded vector matches without generated text."""
+    """Return catalog-grounded semantic matches and a short AI explanation."""
     query = request.GET.get("q", "").strip()
     matches = []
     error = ""
+    answer = ""
     if query:
         if len(query) < 3:
             error = "Use at least three characters so WatchVault can understand the request."
+        elif cache.get(f"ai-guide:{request.user.pk}:{timezone.localdate().isoformat()}", 0) >= settings.AI_GUIDE_DAILY_LIMIT:
+            error = f"You've reached today's {settings.AI_GUIDE_DAILY_LIMIT} AI Guide requests. Try again tomorrow."
         else:
             try:
                 query_embedding = create_embedding(query)
-                matches = ShowEmbedding.objects.filter(show__status=Show.Status.PUBLISHED).select_related(
+                matches = list(ShowEmbedding.objects.filter(show__status=Show.Status.PUBLISHED).select_related(
                     "show"
                 ).prefetch_related("show__genres").annotate(
                     distance=CosineDistance("embedding", query_embedding),
-                ).order_by("distance")[:5]
+                ).order_by("distance")[:5])
+                if matches:
+                    answer = create_guide_answer(query, matches)
+                    usage_key = f"ai-guide:{request.user.pk}:{timezone.localdate().isoformat()}"
+                    cache.add(usage_key, 0, timeout=172800)
+                    cache.incr(usage_key)
             except EmbeddingError as exception:
                 error = str(exception)
     return render(request, "catalog/semantic_guide.html", {
-        "query": query, "matches": matches, "error": error,
+        "query": query, "matches": matches, "error": error, "answer": answer,
     })
 
 
