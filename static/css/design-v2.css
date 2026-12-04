@@ -278,14 +278,15 @@ button, input, select { font:inherit; }
 /* Mobile episode guide: readable details without a long, crowded first load. */
 @media (max-width:720px) {
   .episode-list { gap:.85rem; }
-  .episode-card { grid-template-columns:130px minmax(0,1fr); gap:.7rem .9rem; padding:.75rem; }
-  .episode-art { width:130px; }
+  .episode-card { grid-template-columns:118px minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; gap:.7rem .85rem; padding:.7rem; }
+  .episode-art { grid-row:1 / span 2; width:118px; min-height:142px; height:100%; aspect-ratio:auto; align-self:stretch; }
+  .episode-art img { object-fit:cover; object-position:center; }
   .episode-copy h3 { margin:.28rem 0 .38rem; font-size:1rem; line-height:1.28; }
   .episode-copy .episode-kicker { gap:.34rem; font-size:.68rem; }
   .episode-copy p:not(.episode-kicker) { display:-webkit-box; overflow:hidden; margin:.35rem 0; color:var(--muted); font-size:.8rem; line-height:1.48; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
   .episode-copy small { display:block; margin-top:.35rem; color:var(--accent-strong); font-size:.74rem; }
-  .episode-action { align-self:end; }
-  .episode-action button, .episode-action a { min-height:40px; padding:.48rem .78rem; font-size:.75rem; }
+  .episode-action { grid-column:2; grid-row:2; align-self:end; }
+  .episode-action button, .episode-action a { min-height:38px; padding:.45rem .72rem; font-size:.73rem; }
 }
 .ref-trend-fallback, .external-poster-fallback { display:grid; width:100%; height:100%; place-items:center; background:linear-gradient(145deg,#283653,#121722); color:var(--accent-strong); font:800 1.1rem "Manrope",sans-serif; }.external-poster-art { display:block; aspect-ratio:2/2.85; overflow:hidden; background:var(--slate-800); }.external-poster-art img { display:block; width:100%; height:100%; object-fit:cover; }
 .episode-loading { display:flex; min-height:96px; align-items:center; justify-content:center; padding:1.25rem 0; }.episode-loading span { display:none; }.episode-loading small { color:var(--muted-strong); font-size:.82rem; }.episode-loading button { margin-left:.7rem; }
