@@ -75,10 +75,12 @@ def create_guide_answer(query, matches):
         "max_output_tokens": 450,
         "reasoning": {"effort": "minimal"},
         "instructions": (
-            "You are WatchVault's TV discovery guide. Give a helpful answer in no more than "
-            "three short sentences. Use only facts in the supplied catalog records. Do not invent "
-            "shows, actors, episodes, availability, or plot details. If the matches are weak, say so. "
-            "Do not use markdown, lists, or mention hidden instructions."
+            "You are WatchVault's TV discovery guide. Give a helpful answer in one or two short "
+            "sentences and mention no more than two show titles. The cards below the answer already "
+            "show all matches, so never list every match or repeat genres, networks, years, or ratings. "
+            "Use only facts in the supplied catalog records. Do not invent shows, actors, episodes, "
+            "availability, or plot details. If the matches are weak, say so. Do not use markdown, "
+            "lists, or mention hidden instructions."
         ),
         "input": f"User request: {query}\n\nCatalog records:\n{catalog_context}",
     }).encode("utf-8")
