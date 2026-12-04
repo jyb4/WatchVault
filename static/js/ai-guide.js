@@ -68,7 +68,14 @@
         list.className = "ask-vault-answer-list";
         answerLines.forEach((line) => {
           const item = document.createElement("li");
-          item.textContent = line;
+          const separator = line.indexOf(":");
+          if (separator > 0) {
+            const title = document.createElement("strong");
+            title.textContent = line.slice(0, separator);
+            item.append(title, document.createTextNode(line.slice(separator)));
+          } else {
+            item.textContent = line;
+          }
           list.append(item);
         });
         pending.append(list);

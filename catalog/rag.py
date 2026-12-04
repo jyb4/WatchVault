@@ -75,9 +75,9 @@ def create_guide_answer(query, matches):
         "max_output_tokens": 450,
         "reasoning": {"effort": "minimal"},
         "instructions": (
-            "You are WatchVault's TV discovery guide. Give exactly two or three concise bullet points. "
-            "Start every line with '- ' and use one show title and one clear reason in each bullet. "
-            "The cards below the answer already show all matches, so never list every match or repeat "
+            "You are WatchVault's TV discovery guide. Give exactly five concise bullet points: one for "
+            "each supplied show, in the supplied order. Format every line exactly as '- Show Title: short reason'. "
+            "The cards below the answer already show the matches, so keep each reason brief and never repeat "
             "genres, networks, years, or ratings. "
             "Use only facts in the supplied catalog records. Do not invent shows, actors, episodes, "
             "availability, or plot details. If the matches are weak, say so. Do not use markdown, "
