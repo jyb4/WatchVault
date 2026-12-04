@@ -8,6 +8,8 @@
   const input = drawer.querySelector("textarea[name='q']");
   const log = drawer.querySelector("[data-ai-guide-log]");
   const welcome = log.innerHTML;
+  let activeTopic = "";
+  let shownShowIds = [];
 
   const scrollToNewest = () => { log.scrollTop = log.scrollHeight; };
   const addMessage = (kind, text = "") => {
@@ -30,6 +32,8 @@
     else {
       form.reset();
       log.innerHTML = welcome;
+      activeTopic = "";
+      shownShowIds = [];
     }
   };
   trigger.addEventListener("click", () => setOpen(true));
@@ -51,6 +55,10 @@
     // after the visual reset so the message stays in the request as well.
     const requestData = new FormData(form);
     requestData.set("q", query);
+    if (activeTopic) {
+      requestData.set("context_query", activeTopic);
+      requestData.set("shown_ids", shownShowIds.join(","));
+    }
     addMessage("user", query);
     input.value = "";
     submit.disabled = true;
@@ -60,6 +68,9 @@
       const data = await response.json().catch(() => null);
       if (!response.ok || !data) throw new Error("WatchVault could not answer that right now.");
       if (data.error) throw new Error(data.error);
+      activeTopic = data.topic_query || query;
+      if (data.mode === "new") shownShowIds = data.show_ids || [];
+      else shownShowIds = [...new Set([...shownShowIds, ...(data.show_ids || [])])];
       pending.classList.remove("is-loading");
       pending.innerHTML = "";
       const answerLines = data.answer.split(/\r?\n/).map((line) => line.replace(/^[-*•]\s*/, "").trim()).filter(Boolean);

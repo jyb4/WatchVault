@@ -45,6 +45,33 @@ MOOD_SIGNALS = {
     "comedy": {"funny", "comedy", "humor", "humour", "hilarious"},
 }
 
+ALTERNATIVE_REQUESTS = (
+    r"\bmore\b",
+    r"\bother(?:s| options| picks)?\b",
+    r"\bdifferent(?: ones| shows| picks)?\b",
+    r"\bsomething else\b",
+    r"\banother(?: one| show| pick)?\b",
+    r"\bnot these\b",
+    r"\bnot for me\b",
+    r"\bnot my (?:thing|taste)\b",
+    r"\bnot what (?:i|I)(?:'m| am) looking for\b",
+    r"\bi (?:do not|don't|dont) like\b",
+    r"\b(?:these|they) (?:are|were)? ?(?:trash|bad|boring)\b",
+    r"\b(?:recommendations|picks|shows).{0,24}\b(?:trash|bad|boring)\b",
+    r"\bhate (?:these|them)\b",
+    r"\bskip (?:these|them)\b",
+    r"\b(?:nope|meh|pass)\b",
+    r"\btry again\b",
+    r"\b(?:anything|something) better\b",
+)
+
+REFINEMENT_REQUESTS = (
+    r"\bless (?:scary|dark|intense|violent|serious)\b",
+    r"\bmore (?:funny|comedic|scary|dark|intense|violent)\b",
+    r"\b(?:lighter|darker|funnier|scarier|shorter|longer)\b",
+    r"\bmore like\b",
+)
+
 
 def _hybrid_guide_score(match, query):
     """Combine semantic similarity with explicit genre and mood evidence."""
@@ -78,11 +105,31 @@ def signup(request):
     return render(request, "registration/signup.html", {"form": form, "next": next_url})
 
 
-def _guide_response_for(user, query):
+def _guide_search_plan(query, context_query):
+    """Use free, predictable rules to understand common in-chat follow-ups."""
+    context_query = context_query.strip()[:300]
+    if not context_query:
+        return query, "new"
+
+    normalized_query = query.casefold()
+    normalized_context = context_query.casefold()
+    query_genres = {signal for signal in QUERY_GENRE_SIGNALS if signal in normalized_query}
+    context_genres = {signal for signal in QUERY_GENRE_SIGNALS if signal in normalized_context}
+    if query_genres and not query_genres.issubset(context_genres):
+        return query, "new"
+    if any(re.search(pattern, normalized_query) for pattern in REFINEMENT_REQUESTS):
+        return f"{context_query}. Preference: {query}", "refine"
+    if any(re.search(pattern, normalized_query) for pattern in ALTERNATIVE_REQUESTS):
+        return context_query, "alternatives"
+    return query, "new"
+
+
+def _guide_response_for(user, query, context_query="", shown_ids=None):
     """Build a guarded, catalog-only AI Guide response for one member."""
     matches = []
     error = ""
     answer = ""
+    shown_ids = shown_ids or []
     if query:
         if len(query) < 3:
             error = "Use at least three characters so WatchVault can understand the request."
@@ -95,25 +142,29 @@ def _guide_response_for(user, query):
             error = "AI Guide is unavailable right now. Please try again tomorrow."
         else:
             try:
-                query_embedding = create_embedding(query)
-                candidates = list(ShowEmbedding.objects.filter(show__status=Show.Status.PUBLISHED).select_related(
+                search_query, mode = _guide_search_plan(query, context_query)
+                query_embedding = create_embedding(search_query)
+                embedding_queryset = ShowEmbedding.objects.filter(show__status=Show.Status.PUBLISHED)
+                if mode != "new" and shown_ids:
+                    embedding_queryset = embedding_queryset.exclude(show_id__in=shown_ids)
+                candidates = list(embedding_queryset.select_related(
                     "show"
                 ).prefetch_related("show__genres").annotate(
                     distance=CosineDistance("embedding", query_embedding),
                 ).order_by("distance")[:40])
                 matches = sorted(
                     candidates,
-                    key=lambda match: _hybrid_guide_score(match, query),
+                    key=lambda match: _hybrid_guide_score(match, search_query),
                     reverse=True,
                 )[:5]
                 if matches:
-                    answer = create_guide_answer(query, matches)
+                    answer = create_guide_answer(search_query, matches)
                     usage_key = f"ai-guide:{user.pk}:{timezone.localdate().isoformat()}"
                     cache.add(usage_key, 0, timeout=172800)
                     cache.incr(usage_key)
             except EmbeddingError as exception:
                 error = str(exception)
-    return answer, matches, error
+    return answer, matches, error, (search_query if query and not error else query), (mode if query and not error else "new")
 
 
 @login_required
@@ -126,12 +177,21 @@ def semantic_guide(request):
 @require_POST
 def semantic_guide_api(request):
     query = request.POST.get("q", "").strip()
-    answer, matches, error = _guide_response_for(request.user, query)
+    context_query = request.POST.get("context_query", "").strip()
+    shown_ids = [int(value) for value in request.POST.get("shown_ids", "").split(",") if value.isdigit()][:100]
+    answer, matches, error, topic_query, mode = _guide_response_for(request.user, query, context_query, shown_ids)
     cards = "".join(
         render_to_string("catalog/partials/guide_result_row.html", {"show": match.show}, request=request)
         for match in matches
     )
-    return JsonResponse({"answer": answer, "cards": cards, "error": error})
+    return JsonResponse({
+        "answer": answer,
+        "cards": cards,
+        "error": error,
+        "topic_query": topic_query,
+        "mode": mode,
+        "show_ids": [match.show_id for match in matches],
+    })
 
 
 def _search_result(show):
