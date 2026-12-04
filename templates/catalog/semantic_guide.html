@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}AI Guide | WatchVault{% endblock %}
+{% block content %}
+<section class="catalog-page semantic-guide">
+  <div class="vault-page-intro"><p class="eyebrow">QA RETRIEVAL LAB</p><h1>Ask WatchVault.</h1><p>Describe the kind of TV show you want. This page finds the most similar shows in WatchVault’s catalog—no AI-written recommendation yet.</p></div>
+  <form class="semantic-query" method="get"><label for="semantic-query">What are you looking for?</label><div><input id="semantic-query" name="q" type="search" value="{{ query }}" placeholder="Try: dark anime with strategy" minlength="3" required><button class="button vault-button" type="submit">Find similar shows</button></div></form>
+  {% if error %}<p class="empty-state">{{ error }}</p>{% endif %}
+  {% if matches %}<section class="semantic-results"><p class="eyebrow">TOP 5 CATALOG MATCHES</p><h2>Matches for “{{ query }}”</h2><div class="premium-grid catalog-card-grid">{% for match in matches %}{% include "catalog/partials/home_show_card.html" with show=match.show %}{% endfor %}</div></section>{% elif query and not error %}<p class="empty-state">WatchVault is still preparing its catalog embeddings. Try again shortly.</p>{% endif %}
+</section>
+{% endblock %}

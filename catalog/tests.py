@@ -30,6 +30,11 @@ class CatalogVisibilityTests(TestCase):
         self.assertIn("Synopsis: A smart comedy.", document)
         self.assertEqual(len(document_hash(document)), 64)
 
+    def test_ai_guide_requires_sign_in(self):
+        response = self.client.get(reverse("semantic-guide"))
+
+        self.assertRedirects(response, f"{reverse('login')}?next={reverse('semantic-guide')}")
+
     def test_drafts_are_not_visible_in_public_catalog(self):
         Show.objects.create(title="Unpublished Show", slug="unpublished-show")
         response = self.client.get(reverse("show-list"))

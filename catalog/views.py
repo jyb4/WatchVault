@@ -13,8 +13,10 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from django.views.generic import DetailView, ListView
-from .models import SearchIndexEntry, Show, WatchlistItem
+from pgvector.django import CosineDistance
+from .models import SearchIndexEntry, Show, ShowEmbedding, WatchlistItem
 from .forms import WatchVaultSignupForm
+from .rag import EmbeddingError, create_embedding
 from .tvmaze import fetch_show, fetch_show_episodes, search_shows as search_tvmaze_shows, upsert_show
 
 
@@ -34,6 +36,30 @@ def signup(request):
     else:
         form = WatchVaultSignupForm()
     return render(request, "registration/signup.html", {"form": form, "next": next_url})
+
+
+@login_required
+def semantic_guide(request):
+    """QA retrieval lab: show grounded vector matches without generated text."""
+    query = request.GET.get("q", "").strip()
+    matches = []
+    error = ""
+    if query:
+        if len(query) < 3:
+            error = "Use at least three characters so WatchVault can understand the request."
+        else:
+            try:
+                query_embedding = create_embedding(query)
+                matches = ShowEmbedding.objects.filter(show__status=Show.Status.PUBLISHED).select_related(
+                    "show"
+                ).prefetch_related("show__genres").annotate(
+                    distance=CosineDistance("embedding", query_embedding),
+                ).order_by("distance")[:5]
+            except EmbeddingError as exception:
+                error = str(exception)
+    return render(request, "catalog/semantic_guide.html", {
+        "query": query, "matches": matches, "error": error,
+    })
 
 
 def _search_result(show):
