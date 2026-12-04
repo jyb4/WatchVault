@@ -252,3 +252,9 @@ button, input, select { font:inherit; }
 @media (max-width:720px) { .ask-vault-drawer { top:auto; right:.55rem; bottom:.55rem; left:.55rem; width:auto; height:min(84dvh,720px); border:1px solid var(--line); border-radius:14px; transform:translateY(calc(100% + 1rem)); }.ask-vault-drawer.is-open { transform:translateY(0); }.ask-vault-trigger { background:var(--slate-850); } }
 .ref-trend-fallback, .external-poster-fallback { display:grid; width:100%; height:100%; place-items:center; background:linear-gradient(145deg,#283653,#121722); color:var(--accent-strong); font:800 1.1rem "Manrope",sans-serif; }.external-poster-art { display:block; aspect-ratio:2/2.85; overflow:hidden; background:var(--slate-800); }.external-poster-art img { display:block; width:100%; height:100%; object-fit:cover; }
 .episode-loading { display:flex; min-height:96px; align-items:center; justify-content:center; padding:1.25rem 0; }.episode-loading span { display:none; }.episode-loading small { color:var(--muted-strong); font-size:.82rem; }.episode-loading button { margin-left:.7rem; }
+
+/* Keep the hero controls visually attached to the featured poster. */
+.reference-hero { --hero-poster-width:clamp(190px,19vw,300px); --hero-poster-offset:clamp(4.5rem,14vw,18rem); }
+.hero-artwork { width:var(--hero-poster-width); right:var(--hero-poster-offset); }
+.reference-hero-controls { top:calc(50% + clamp(142px,14.25vw,225px) + .7rem); right:var(--hero-poster-offset); bottom:auto; width:var(--hero-poster-width); justify-content:center; }
+@media (max-width:720px) { .reference-hero-controls { top:auto; right:1rem; bottom:1rem; width:auto; } }
