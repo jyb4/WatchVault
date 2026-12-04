@@ -62,9 +62,21 @@
       if (data.error) throw new Error(data.error);
       pending.classList.remove("is-loading");
       pending.innerHTML = "";
-      const text = document.createElement("p");
-      text.textContent = data.answer;
-      pending.append(text);
+      const answerLines = data.answer.split(/\r?\n/).map((line) => line.replace(/^[-*•]\s*/, "").trim()).filter(Boolean);
+      if (answerLines.length > 1) {
+        const list = document.createElement("ul");
+        list.className = "ask-vault-answer-list";
+        answerLines.forEach((line) => {
+          const item = document.createElement("li");
+          item.textContent = line;
+          list.append(item);
+        });
+        pending.append(list);
+      } else {
+        const text = document.createElement("p");
+        text.textContent = data.answer;
+        pending.append(text);
+      }
       if (data.cards) {
         const sources = document.createElement("section");
         sources.className = "ask-vault-sources";
