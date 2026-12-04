@@ -125,7 +125,7 @@ def semantic_guide_api(request):
     query = request.POST.get("q", "").strip()
     answer, matches, error = _guide_response_for(request.user, query)
     cards = "".join(
-        render_to_string("catalog/partials/home_show_card.html", {"show": match.show}, request=request)
+        render_to_string("catalog/partials/guide_result_row.html", {"show": match.show}, request=request)
         for match in matches
     )
     return JsonResponse({"answer": answer, "cards": cards, "error": error})

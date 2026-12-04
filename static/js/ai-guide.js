@@ -68,7 +68,7 @@
       if (data.cards) {
         const sources = document.createElement("section");
         sources.className = "ask-vault-sources";
-        sources.innerHTML = '<p class="eyebrow">BASED ON THESE SHOWS</p><div class="premium-grid catalog-card-grid ask-vault-cards"></div>';
+        sources.innerHTML = '<p class="eyebrow">TOP MATCHES</p><div class="ask-vault-cards"></div>';
         sources.querySelector(".ask-vault-cards").innerHTML = data.cards;
         pending.append(sources);
         document.dispatchEvent(new CustomEvent("image-fallback:content-added", { detail: sources }));
