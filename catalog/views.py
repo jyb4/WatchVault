@@ -420,6 +420,7 @@ class HomeView(ListView):
     def _decorate_up_next_item(item):
         """Attach lightweight episode-guide details used by the home tracker card."""
         item.current_episode_title = "Choose an episode"
+        item.current_episode_summary = ""
         item.season_episode_total = 0
         item.progress_percent = 0
         item.is_season_finale = False
@@ -446,6 +447,7 @@ class HomeView(ListView):
         item.episode_group_label = f"Season {item.current_display_season}"
         item.current_overall_episode = selected["overall_number"]
         item.current_episode_title = selected["title"]
+        item.current_episode_summary = selected.get("summary") or ""
         item.season_episode_total = len(season_episodes)
         item.progress_percent = round((selected_index / len(season_episodes)) * 100) if season_episodes else 0
         item.is_season_finale = selected_index == len(season_episodes) - 1
