@@ -19,6 +19,13 @@
     trigger.setAttribute("aria-expanded", String(open));
     document.body.classList.toggle("has-ai-guide-open", open);
     if (open) input.focus();
+    else {
+      form.reset();
+      status.textContent = "";
+      answer.hidden = true;
+      sources.hidden = true;
+      cards.innerHTML = "";
+    }
   };
   trigger.addEventListener("click", () => setOpen(true));
   closeButton.addEventListener("click", () => setOpen(false));
