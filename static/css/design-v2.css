@@ -282,7 +282,7 @@ button, input, select { font:inherit; }
   .episode-art { width:130px; }
   .episode-copy h3 { margin:.28rem 0 .38rem; font-size:1rem; line-height:1.28; }
   .episode-copy .episode-kicker { gap:.34rem; font-size:.68rem; }
-  .episode-copy p:not(.episode-kicker) { display:block; overflow:visible; margin:.35rem 0; color:var(--muted); font-size:.8rem; line-height:1.48; -webkit-line-clamp:unset; }
+  .episode-copy p:not(.episode-kicker) { display:-webkit-box; overflow:hidden; margin:.35rem 0; color:var(--muted); font-size:.8rem; line-height:1.48; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
   .episode-copy small { display:block; margin-top:.35rem; color:var(--accent-strong); font-size:.74rem; }
   .episode-action { align-self:end; }
   .episode-action button, .episode-action a { min-height:40px; padding:.48rem .78rem; font-size:.75rem; }
