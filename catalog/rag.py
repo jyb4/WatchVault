@@ -72,7 +72,8 @@ def create_guide_answer(query, matches):
     body = json.dumps({
         "model": settings.OPENAI_GUIDE_MODEL,
         "store": False,
-        "max_output_tokens": 180,
+        "max_output_tokens": 450,
+        "reasoning": {"effort": "minimal"},
         "instructions": (
             "You are WatchVault's TV discovery guide. Give a helpful answer in no more than "
             "three short sentences. Use only facts in the supplied catalog records. Do not invent "
