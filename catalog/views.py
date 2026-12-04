@@ -134,6 +134,8 @@ def _guide_response_for(user, query, context_query="", shown_ids=None):
     matches = []
     error = ""
     answer = ""
+    search_query = query
+    mode = "new"
     shown_ids = shown_ids or []
     if query:
         if len(query) < 3:
@@ -175,6 +177,12 @@ def _guide_response_for(user, query, context_query="", shown_ids=None):
                     usage_key = f"ai-guide:{user.pk}:{timezone.localdate().isoformat()}"
                     cache.add(usage_key, 0, timeout=172800)
                     cache.incr(usage_key)
+                elif mode == "alternatives":
+                    answer = "You’ve seen the current matches for this search in WatchVault. Try a related mood or a new genre as the catalog grows."
+                elif mode == "refine":
+                    answer = "WatchVault does not have more unseen matches for that refinement yet. Try a new mood or genre."
+                else:
+                    answer = "WatchVault could not find a close match in the current catalog. Try a different mood or genre."
             except EmbeddingError as exception:
                 error = str(exception)
     return answer, matches, error, (search_query if query and not error else query), (mode if query and not error else "new")
