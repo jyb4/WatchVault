@@ -47,12 +47,16 @@
     const query = input.value.trim();
     const submit = form.querySelector("button[type='submit']");
     if (!query || submit.disabled) return;
+    // Preserve the question before clearing the composer. FormData is created
+    // after the visual reset so the message stays in the request as well.
+    const requestData = new FormData(form);
+    requestData.set("q", query);
     addMessage("user", query);
     input.value = "";
     submit.disabled = true;
     const pending = addMessage("assistant is-loading", "Finding shows in the Vault…");
     try {
-      const response = await fetch(form.action, { method: "POST", body: new FormData(form), credentials: "same-origin", headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" } });
+      const response = await fetch(form.action, { method: "POST", body: requestData, credentials: "same-origin", headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" } });
       const data = await response.json().catch(() => null);
       if (!response.ok || !data) throw new Error("WatchVault could not answer that right now.");
       if (data.error) throw new Error(data.error);
