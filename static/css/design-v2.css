@@ -291,6 +291,21 @@ button, input, select { font:inherit; }
   .episode-action { grid-column:1 / -1; grid-row:3; width:100%; align-self:end; }
   .episode-action button, .episode-action a { width:100%; min-height:38px; padding:.45rem .72rem; font-size:.72rem; }
 }
+
+/* Continue Watching follows the same compact mobile card structure as the guide. */
+@media (max-width:720px) {
+  .up-next-grid { gap:.7rem; }
+  .up-next-card { grid-template-columns:106px minmax(0,1fr); grid-template-rows:62px auto auto; gap:.6rem .75rem; padding:.85rem; border-radius:14px; }
+  .up-next-art { grid-column:1; grid-row:1; width:106px; height:60px; aspect-ratio:16/9; border-radius:7px; }
+  .up-next-copy { display:contents; }
+  .up-next-copy > a { grid-column:2; grid-row:1; display:block; min-width:0; padding-right:1.65rem; }
+  .up-next-copy p { overflow:hidden; margin:0; font-size:.62rem; text-overflow:ellipsis; white-space:nowrap; }
+  .up-next-copy h3 { display:-webkit-box; overflow:hidden; margin:.22rem 0; font-size:.9rem; line-height:1.2; -webkit-box-orient:vertical; -webkit-line-clamp:2; }
+  .up-next-copy small { display:block; overflow:hidden; font-size:.68rem; text-overflow:ellipsis; white-space:nowrap; }
+  .up-next-progress { grid-column:1 / -1; grid-row:2; margin:0; padding-top:.65rem; border-top:1px solid var(--line-soft); }
+  .up-next-copy form, .up-next-choose { grid-column:1 / -1; grid-row:3; width:100%; }
+  .up-next-copy form button, .up-next-choose { width:100%; min-height:38px; font-size:.72rem; }
+}
 .ref-trend-fallback, .external-poster-fallback { display:grid; width:100%; height:100%; place-items:center; background:linear-gradient(145deg,#283653,#121722); color:var(--accent-strong); font:800 1.1rem "Manrope",sans-serif; }.external-poster-art { display:block; aspect-ratio:2/2.85; overflow:hidden; background:var(--slate-800); }.external-poster-art img { display:block; width:100%; height:100%; object-fit:cover; }
 .episode-loading { display:flex; min-height:96px; align-items:center; justify-content:center; padding:1.25rem 0; }.episode-loading span { display:none; }.episode-loading small { color:var(--muted-strong); font-size:.82rem; }.episode-loading button { margin-left:.7rem; }
 
