@@ -5,6 +5,7 @@ urlpatterns = [
     path("", views.HomeView.as_view(), name="home"),
     path("shows/", views.ShowListView.as_view(), name="show-list"),
     path("guide/", views.semantic_guide, name="semantic-guide"),
+    path("api/guide/", views.semantic_guide_api, name="semantic-guide-api"),
     path("api/local-search/", views.local_search, name="local-search"),
     path("api/external-search/", views.external_search, name="external-search"),
     path("shows/source/<int:source_id>/", views.show_from_source, name="source-show"),

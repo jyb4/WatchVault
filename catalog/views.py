@@ -78,18 +78,18 @@ def signup(request):
     return render(request, "registration/signup.html", {"form": form, "next": next_url})
 
 
-@login_required
-def semantic_guide(request):
-    """Return catalog-grounded semantic matches and a short AI explanation."""
-    query = request.GET.get("q", "").strip()
+def _guide_response_for(user, query):
+    """Build a guarded, catalog-only AI Guide response for one member."""
     matches = []
     error = ""
     answer = ""
     if query:
         if len(query) < 3:
             error = "Use at least three characters so WatchVault can understand the request."
-        elif cache.get(f"ai-guide:{request.user.pk}:{timezone.localdate().isoformat()}", 0) >= settings.AI_GUIDE_DAILY_LIMIT:
-            error = f"You've reached today's {settings.AI_GUIDE_DAILY_LIMIT} AI Guide requests. Try again tomorrow."
+        elif len(query) > 300:
+            error = "Keep your question under 300 characters."
+        elif cache.get(f"ai-guide:{user.pk}:{timezone.localdate().isoformat()}", 0) >= settings.AI_GUIDE_DAILY_LIMIT:
+            error = "AI Guide is unavailable right now. Please try again tomorrow."
         else:
             try:
                 query_embedding = create_embedding(query)
@@ -105,14 +105,30 @@ def semantic_guide(request):
                 )[:5]
                 if matches:
                     answer = create_guide_answer(query, matches)
-                    usage_key = f"ai-guide:{request.user.pk}:{timezone.localdate().isoformat()}"
+                    usage_key = f"ai-guide:{user.pk}:{timezone.localdate().isoformat()}"
                     cache.add(usage_key, 0, timeout=172800)
                     cache.incr(usage_key)
             except EmbeddingError as exception:
                 error = str(exception)
-    return render(request, "catalog/semantic_guide.html", {
-        "query": query, "matches": matches, "error": error, "answer": answer,
-    })
+    return answer, matches, error
+
+
+@login_required
+def semantic_guide(request):
+    """Retain the legacy URL without presenting AI chat as its own page."""
+    return redirect("home")
+
+
+@login_required
+@require_POST
+def semantic_guide_api(request):
+    query = request.POST.get("q", "").strip()
+    answer, matches, error = _guide_response_for(request.user, query)
+    cards = "".join(
+        render_to_string("catalog/partials/home_show_card.html", {"show": match.show}, request=request)
+        for match in matches
+    )
+    return JsonResponse({"answer": answer, "cards": cards, "error": error})
 
 
 def _search_result(show):
