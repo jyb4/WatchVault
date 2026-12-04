@@ -258,3 +258,8 @@ button, input, select { font:inherit; }
 .hero-artwork { width:var(--hero-poster-width); right:var(--hero-poster-offset); }
 .reference-hero-controls { top:calc(50% + clamp(142px,14.25vw,225px) + .7rem); right:var(--hero-poster-offset); bottom:auto; width:var(--hero-poster-width); justify-content:center; }
 @media (max-width:720px) { .reference-hero-controls { top:auto; right:1rem; bottom:1rem; width:auto; } }
+
+/* Trending artwork gets more room so poster details remain readable. */
+.ref-trending-card { grid-template-columns:34px 78px minmax(0,1fr); min-height:116px; padding:.75rem .9rem; }
+.ref-trend-art { width:78px; height:100px; }
+@media (max-width:480px) { .ref-trending-card { grid-template-columns:30px 70px minmax(0,1fr); min-height:104px; }.ref-trend-art { width:70px; height:90px; } }
