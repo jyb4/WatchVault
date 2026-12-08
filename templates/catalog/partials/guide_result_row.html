@@ -7,5 +7,6 @@
     <b>{{ show.title }}</b>
     <small>{% for genre in show.genres.all|slice:":3" %}{{ genre.name }}{% if not forloop.last %} · {% endif %}{% empty %}TV series{% endfor %}</small>
     <em>★ {% if show.external_rating %}{{ show.external_rating }}{% else %}Not rated{% endif %}</em>
+    {% if show.summary %}<span class="ask-vault-evidence"><span>Catalog evidence</span><q>{{ show.summary|striptags|truncatechars:145 }}</q></span>{% endif %}
   </span>
 </a>
