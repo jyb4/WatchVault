@@ -1,6 +1,16 @@
 # WatchVault deployment guide
 
-This guide prepares WatchVault for the existing `jybdeployment.com` Ubuntu server. Caddy already owns ports 80/443, handles HTTPS, and forwards `jybdeployment.com` to port 8080. WatchVault replaces the container behind that route; it does **not** start another reverse proxy or modify Caddy.
+This guide prepares WatchVault for the Ubuntu server behind the existing Caddy proxy. Caddy owns ports 80/443, handles HTTPS, and forwards the public hostname to a loopback-only WatchVault container. WatchVault does **not** start another reverse proxy.
+
+## Current server routes
+
+| Hostname | Loopback port | Purpose |
+| --- | --- | --- |
+| `jybdeployment.com` | `8080` | Current production route |
+| `qa.jybdeployment.com` | `8081` | QA environment |
+| `watchvault.jybdeployment.com` | planned: `8080` | DNS is ready; add the Caddy route before launch |
+
+Adding or changing a Caddy route needs server-administrator access. Keep QA on its own port and Compose project so it can be tested without affecting production.
 
 ## Before deployment
 
@@ -12,20 +22,20 @@ Never commit `.env.production`. It contains the database password and Django sec
 
 ## First deployment
 
-From the project directory on the server, use port 8090 first to verify the new release without affecting the placeholder:
+From the project directory on the server, use the QA project and port 8081 first to verify a release without affecting production:
 
 ```text
-HOSTED_PORT=8090 docker compose -f compose.production.yaml up --build --detach
-curl -I http://127.0.0.1:8090
+HOSTED_PORT=8081 docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging up --build --detach
+curl -I -H "Host: qa.jybdeployment.com" -H "X-Forwarded-Proto: https" http://127.0.0.1:8081
 ```
 
-After successful verification, stop the placeholder container, restart WatchVault with `HOSTED_PORT=8080`, then open `https://jybdeployment.com/`. The old container should remain stopped as a quick rollback option.
+After successful verification, deploy the approved commit with the production environment and `HOSTED_PORT=8080`, then verify the intended production hostname. Keep the previous known-good container or image available until the release is verified.
 
 ## Updating
 
 ```text
-git pull
-docker compose -f compose.production.yaml up --build --detach
+git pull --ff-only origin main
+sudo docker compose --env-file .env.production -f compose.production.yaml --project-name watchvault up --build --detach
 ```
 
 ## Operations checklist
@@ -39,7 +49,7 @@ docker compose -f compose.production.yaml up --build --detach
 
 ## QA daily TVmaze refresh
 
-QA uses the `deploy` account's cron schedule to refresh the searchable TVmaze catalog every morning at 6:00 AM America/New_York. It runs the bounded `sync_tvmaze_schedule --days 7 --limit 36` command inside the QA container. The task only imports or updates catalog records; it does not change the editorial hero, Trending, or pinned Fresh choices.
+QA uses the `deploy` account's cron schedule to refresh the searchable TVmaze catalog every morning at 6:00 AM America/New_York. It runs the bounded `sync_tvmaze_schedule --days 7 --limit 36` command inside the QA container, then runs `embed_catalog --all` when an OpenAI API key is configured. The task only imports or updates catalog records and changed embeddings; it does not change the editorial hero, Trending, or pinned Fresh choices.
 
 The versioned runner is `deploy/cron/watchvault-qa-tvmaze-sync.sh`. Install it once after pulling a release:
 
@@ -68,3 +78,12 @@ docker compose exec web python manage.py import_tvmaze "The Bear"
 ```
 
 Visit `http://localhost:8000`. Publish imported drafts in `/admin/` before they appear in the public catalog.
+
+## Production launch checklist
+
+- Confirm the DNS A record resolves to the server.
+- Add and validate the matching Caddy hostname route, then reload Caddy.
+- Deploy the approved commit with the production environment file.
+- Confirm HTTPS, the home page, authentication, search, a show detail page, and a watchlist action work.
+- Confirm `OPENAI_API_KEY` and `AI_GUIDE_DAILY_LIMIT` have production-appropriate values before exposing Ask WatchVault widely.
+- Keep QA available for the next round of changes.
