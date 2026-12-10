@@ -10,6 +10,7 @@
   const welcome = log.innerHTML;
   let activeTopic = "";
   let shownShowIds = [];
+  let responseNumber = 0;
 
   const scrollToNewest = () => { log.scrollTop = log.scrollHeight; };
   const addMessage = (kind, text = "") => {
@@ -68,6 +69,7 @@
       const data = await response.json().catch(() => null);
       if (!response.ok || !data) throw new Error("WatchVault could not answer that right now.");
       if (data.error) throw new Error(data.error);
+      const evidenceTargetPrefix = `catalog-evidence-${++responseNumber}-`;
       activeTopic = data.topic_query || query;
       if (data.mode === "new") shownShowIds = data.show_ids || [];
       else shownShowIds = [...new Set([...shownShowIds, ...(data.show_ids || [])])];
@@ -84,7 +86,7 @@
           if (citation) {
             const sourceLink = document.createElement("a");
             sourceLink.className = "ask-vault-citation";
-            sourceLink.href = `#catalog-evidence-${citation[1]}`;
+            sourceLink.href = `#${evidenceTargetPrefix}${citation[1]}`;
             sourceLink.textContent = `[${citation[1]}]`;
             sourceLink.setAttribute("aria-label", `View catalog evidence ${citation[1]}`);
             item.append(sourceLink, document.createTextNode(" "));
@@ -110,6 +112,10 @@
         sources.className = "ask-vault-sources";
         sources.innerHTML = '<p class="eyebrow">BASED ON THESE CATALOG RECORDS</p><div class="ask-vault-cards"></div>';
         sources.querySelector(".ask-vault-cards").innerHTML = data.cards;
+        sources.querySelectorAll("[id^='catalog-evidence-']").forEach((card) => {
+          const evidenceNumber = card.id.replace("catalog-evidence-", "");
+          card.id = `${evidenceTargetPrefix}${evidenceNumber}`;
+        });
         pending.append(sources);
         document.dispatchEvent(new CustomEvent("image-fallback:content-added", { detail: sources }));
       }
