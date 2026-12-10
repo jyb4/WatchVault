@@ -1,5 +1,5 @@
 from unittest.mock import patch
-from datetime import timedelta
+from datetime import date, timedelta
 from types import SimpleNamespace
 
 from django.contrib.auth import get_user_model
@@ -526,6 +526,24 @@ class CatalogVisibilityTests(TestCase):
         self.assertFalse(latest_ids & trending_ids)
         self.assertFalse(latest_ids & top_rated_ids)
         self.assertFalse(trending_ids & top_rated_ids)
+
+    def test_latest_releases_use_episode_airdate_not_search_import_time(self):
+        old_search = Show.objects.create(
+            title="Old Search Result", slug="old-search-result", status=Show.Status.PUBLISHED,
+            poster_url="https://example.com/old.jpg", synopsis="An old show searched today.",
+            premiered_on=date(1994, 1, 1), import_updated_at=timezone.now(),
+        )
+        recent_release = Show.objects.create(
+            title="Actually Recent", slug="actually-recent", status=Show.Status.PUBLISHED,
+            poster_url="https://example.com/recent.jpg", synopsis="A show with a recently aired episode.",
+            latest_episode_airdate=timezone.localdate(),
+        )
+
+        response = self.client.get(reverse("home"))
+
+        latest_ids = {show.pk for show in response.context["recently_added"]}
+        self.assertIn(recent_release.pk, latest_ids)
+        self.assertNotIn(old_search.pk, latest_ids)
 
     def test_local_search_uses_popular_title_index_for_prefixes(self):
         SearchIndexEntry.objects.create(

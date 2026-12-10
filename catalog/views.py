@@ -5,6 +5,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.cache import cache
 import re
 from difflib import SequenceMatcher
+from datetime import timedelta
 
 from django.db.models import F, Q
 from django.http import HttpResponseBadRequest, JsonResponse
@@ -472,14 +473,13 @@ class HomeView(ListView):
             )[:6 - len(trending)])
         context["trending"] = trending
         claimed_ids = hero_ids | {show.pk for show in trending}
-        pinned_fresh = list(homepage_ready.filter(homepage_fresh=True).exclude(pk__in=claimed_ids).order_by(
-            "-editorial_priority", "-import_updated_at", "title"
-        )[:14])
-        fresh_ids = {show.pk for show in pinned_fresh}
-        automatic_fresh = homepage_ready.exclude(pk__in=claimed_ids | fresh_ids).filter(
-            external_rating__isnull=False,
-        ).order_by("-import_updated_at", "-created_at")
-        fresh = (pinned_fresh + list(automatic_fresh[:max(0, 14 - len(pinned_fresh))]))[:14]
+        # A search/import timestamp is not a release date. Only the daily TVmaze
+        # schedule sync may set latest_episode_airdate, so user searches cannot
+        # push an old show into Latest Releases.
+        fresh = list(homepage_ready.exclude(pk__in=claimed_ids).filter(
+            latest_episode_airdate__gte=timezone.localdate() - timedelta(days=14),
+            latest_episode_airdate__lte=timezone.localdate(),
+        ).order_by("-latest_episode_airdate", "-editorial_priority", F("external_rating").desc(nulls_last=True), "title")[:14])
         context["recently_added"] = fresh[:7]
         context["fresh_this_week"] = fresh[7:14]
         claimed_ids |= {show.pk for show in fresh}

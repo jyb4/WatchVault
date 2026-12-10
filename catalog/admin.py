@@ -36,12 +36,12 @@ class ShowAdmin(admin.ModelAdmin):
     search_fields = ("title", "synopsis", "network")
     prepopulated_fields = {"slug": ("title",)}
     filter_horizontal = ("genres",)
-    readonly_fields = ("editorial_reviewed_at",)
+    readonly_fields = ("editorial_reviewed_at", "latest_episode_airdate")
     actions = ("mark_reviewed", "return_to_review_queue")
     fieldsets = (
         ("Show information", {"fields": ("title", "slug", "synopsis", "poster_url", "card_poster_url", "premiered_on", "external_rating", "network", "genres")}),
         ("Publishing", {"fields": ("status", "featured_on_home", "homepage_trending", "homepage_fresh", "editorial_priority", "editorial_reviewed_at")}),
-        ("TVmaze source", {"fields": ("source_name", "source_id", "source_url", "import_updated_at")}),
+        ("TVmaze source", {"fields": ("source_name", "source_id", "source_url", "import_updated_at", "latest_episode_airdate")}),
     )
 
     def save_model(self, request, obj, form, change):

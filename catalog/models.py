@@ -39,6 +39,12 @@ class Show(models.Model):
     source_id = models.CharField(max_length=100, blank=True, null=True)
     source_url = models.URLField(blank=True)
     import_updated_at = models.DateTimeField(null=True, blank=True)
+    latest_episode_airdate = models.DateField(
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="Most recent episode air date seen in the TVmaze schedule.",
+    )
     status = models.CharField(max_length=12, choices=Status, default=Status.DRAFT)
     featured_on_home = models.BooleanField(
         default=False,
