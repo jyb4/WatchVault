@@ -483,14 +483,15 @@ class HomeView(ListView):
             )[:6 - len(trending)])
         context["trending"] = trending
         claimed_ids |= {show.pk for show in trending}
-        top_rated = list(homepage_ready.exclude(pk__in=claimed_ids).order_by(
-            F("external_rating").desc(nulls_last=True), "title"
-        )[:15])
-        context["top_rated"] = top_rated
-        displayed_ids = claimed_ids | {show.pk for show in top_rated}
-        context["more_to_explore"] = homepage_ready.exclude(pk__in=displayed_ids).order_by(
+        discover = list(homepage_ready.filter(homepage_discover=True).exclude(pk__in=claimed_ids).order_by(
             "-editorial_priority", F("external_rating").desc(nulls_last=True), "title"
-        )[:20]
+        )[:6])
+        if len(discover) < 6:
+            claimed = claimed_ids | {show.pk for show in discover}
+            discover.extend(homepage_ready.exclude(pk__in=claimed).order_by(
+                "-editorial_priority", F("external_rating").desc(nulls_last=True), "title"
+            )[:6 - len(discover)])
+        context["more_to_discover"] = discover
         context["continue_watching_items"] = []
         context["watchlist_show_ids"] = set()
         if self.request.user.is_authenticated:

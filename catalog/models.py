@@ -58,6 +58,10 @@ class Show(models.Model):
         default=False,
         help_text="Editor-approved placement in the Freshly Added and New & Upcoming rows.",
     )
+    homepage_discover = models.BooleanField(
+        default=False,
+        help_text="Editor-approved placement in the More to Discover row.",
+    )
     editorial_priority = models.PositiveSmallIntegerField(
         default=0,
         help_text="Higher numbers appear first in curated homepage placements.",

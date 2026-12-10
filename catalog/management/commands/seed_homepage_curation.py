@@ -34,12 +34,13 @@ class Command(BaseCommand):
             return
 
         if options["replace"]:
-            Show.objects.update(featured_on_home=False, homepage_trending=False, homepage_fresh=False, editorial_priority=0)
+            Show.objects.update(featured_on_home=False, homepage_trending=False, homepage_fresh=False, homepage_discover=False, editorial_priority=0)
         for position, show in enumerate(ordered, start=1):
             show.featured_on_home = position <= 5
             show.homepage_trending = position <= 10
             # A few editor pins lead Fresh; the remaining slots fill from the daily quality import.
             show.homepage_fresh = 6 <= position <= 8
+            show.homepage_discover = 11 <= position <= 15
             show.editorial_priority = len(ordered) - position + 1
-            show.save(update_fields=("featured_on_home", "homepage_trending", "homepage_fresh", "editorial_priority"))
+            show.save(update_fields=("featured_on_home", "homepage_trending", "homepage_fresh", "homepage_discover", "editorial_priority"))
         self.stdout.write(self.style.SUCCESS("Homepage curation saved."))

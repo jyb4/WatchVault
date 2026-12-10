@@ -28,11 +28,11 @@ class EditorialReviewFilter(SimpleListFilter):
 @admin.register(Show)
 class ShowAdmin(admin.ModelAdmin):
     list_display = (
-        "title", "status", "featured_on_home", "homepage_trending", "homepage_fresh",
+        "title", "status", "featured_on_home", "homepage_trending", "homepage_fresh", "homepage_discover",
         "editorial_priority", "editorial_reviewed_at", "network", "external_rating", "updated_at",
     )
-    list_editable = ("featured_on_home", "homepage_trending", "homepage_fresh", "editorial_priority")
-    list_filter = (EditorialReviewFilter, "status", "featured_on_home", "homepage_trending", "homepage_fresh", "genres", "network")
+    list_editable = ("featured_on_home", "homepage_trending", "homepage_fresh", "homepage_discover", "editorial_priority")
+    list_filter = (EditorialReviewFilter, "status", "featured_on_home", "homepage_trending", "homepage_fresh", "homepage_discover", "genres", "network")
     search_fields = ("title", "synopsis", "network")
     prepopulated_fields = {"slug": ("title",)}
     filter_horizontal = ("genres",)
@@ -40,12 +40,12 @@ class ShowAdmin(admin.ModelAdmin):
     actions = ("mark_reviewed", "return_to_review_queue")
     fieldsets = (
         ("Show information", {"fields": ("title", "slug", "synopsis", "poster_url", "card_poster_url", "premiered_on", "external_rating", "network", "genres")}),
-        ("Publishing", {"fields": ("status", "featured_on_home", "homepage_trending", "homepage_fresh", "editorial_priority", "editorial_reviewed_at")}),
+        ("Publishing", {"fields": ("status", "featured_on_home", "homepage_trending", "homepage_fresh", "homepage_discover", "editorial_priority", "editorial_reviewed_at")}),
         ("TVmaze source", {"fields": ("source_name", "source_id", "source_url", "import_updated_at", "latest_episode_airdate")}),
     )
 
     def save_model(self, request, obj, form, change):
-        placement_fields = {"featured_on_home", "homepage_trending", "homepage_fresh", "editorial_priority"}
+        placement_fields = {"featured_on_home", "homepage_trending", "homepage_fresh", "homepage_discover", "editorial_priority"}
         if change and placement_fields.intersection(form.changed_data):
             obj.editorial_reviewed_at = timezone.now()
         super().save_model(request, obj, form, change)

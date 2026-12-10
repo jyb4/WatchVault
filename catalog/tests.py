@@ -509,7 +509,7 @@ class CatalogVisibilityTests(TestCase):
                 title=f"Homepage Show {number}", slug=f"homepage-show-{number}",
                 status=Show.Status.PUBLISHED, featured_on_home=True,
                 homepage_trending=5 <= number < 11,
-                homepage_fresh=number >= 11,
+                homepage_discover=number >= 11,
                 editorial_priority=18 - number,
                 poster_url=f"https://example.com/{number}.jpg", synopsis="A complete show.",
             )
@@ -519,13 +519,14 @@ class CatalogVisibilityTests(TestCase):
         hero_ids = {show.pk for show in response.context["hero_slides"]}
         latest_ids = {show.pk for show in response.context["recently_added"]}
         trending_ids = {show.pk for show in response.context["trending"]}
-        top_rated_ids = {show.pk for show in response.context["top_rated"]}
+        discover_ids = {show.pk for show in response.context["more_to_discover"]}
         self.assertFalse(hero_ids & latest_ids)
         self.assertFalse(hero_ids & trending_ids)
-        self.assertFalse(hero_ids & top_rated_ids)
+        self.assertFalse(hero_ids & discover_ids)
         self.assertFalse(latest_ids & trending_ids)
-        self.assertFalse(latest_ids & top_rated_ids)
-        self.assertFalse(trending_ids & top_rated_ids)
+        self.assertFalse(latest_ids & discover_ids)
+        self.assertFalse(trending_ids & discover_ids)
+        self.assertFalse(Show.objects.filter(pk__in=discover_ids, homepage_discover=False).exists())
 
     def test_latest_releases_use_episode_airdate_not_search_import_time(self):
         old_search = Show.objects.create(
