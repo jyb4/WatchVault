@@ -163,3 +163,23 @@ class WatchlistItem(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=["user", "show"], name="unique_watchlist_item")]
         ordering = ["-last_updated_at", "-created_at"]
+
+
+class TasteProfile(models.Model):
+    """Small, user-controlled preference signal used by Ask WatchVault."""
+
+    class Vibe(models.TextChoices):
+        FUNNY = "funny", "Funny"
+        DARK = "dark", "Dark"
+        MYSTERIOUS = "mysterious", "Mysterious"
+        ACTION = "action", "Action-packed"
+        EMOTIONAL = "emotional", "Emotional"
+        SCARY = "scary", "Scary"
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="taste_profile")
+    preferred_vibe = models.CharField(max_length=20, choices=Vibe.choices, blank=True)
+    favorite_show = models.ForeignKey(Show, null=True, blank=True, on_delete=models.SET_NULL, related_name="favorite_for_profiles")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Taste profile for {self.user}"

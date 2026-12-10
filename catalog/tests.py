@@ -7,7 +7,7 @@ from django.test import TestCase
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
-from .models import ExternalSearchCache, Genre, SearchIndexEntry, Show, WatchlistItem
+from .models import ExternalSearchCache, Genre, SearchIndexEntry, Show, TasteProfile, WatchlistItem
 from .rag import document_hash, show_document
 from .tvmaze import search_shows
 
@@ -62,6 +62,27 @@ class CatalogVisibilityTests(TestCase):
         self.assertIn('id="catalog-evidence-2"', response.json()["cards"])
         self.assertIn("Catalog record", response.json()["cards"])
         self.assertIn("stored catalog summary", response.json()["cards"])
+
+    @patch("catalog.views._guide_response_for")
+    def test_chat_vibe_and_favorite_save_a_taste_profile(self, guide_response):
+        user = get_user_model().objects.create_user(username="taste-member", password="test-password")
+        favorite = Show.objects.create(
+            title="Favorite Mystery", slug="favorite-mystery", status=Show.Status.PUBLISHED,
+        )
+        guide_response.return_value = ("- [1] Pick: a match", [], "", "dark TV shows", "new")
+        self.client.force_login(user)
+
+        response = self.client.post(reverse("semantic-guide-api"), {
+            "q": "dark TV shows", "vibe": "dark", "favorite_title": "Favorite Mystery", "save_taste": "1",
+        })
+
+        profile = TasteProfile.objects.get(user=user)
+        self.assertEqual(profile.preferred_vibe, TasteProfile.Vibe.DARK)
+        self.assertEqual(profile.favorite_show, favorite)
+        self.assertTrue(response.json()["taste_saved"])
+        self.assertTrue(response.json()["favorite_found"])
+        self.assertIn("dark, atmospheric", guide_response.call_args.args[4])
+        self.assertIn("Favorite Mystery", guide_response.call_args.args[4])
 
     def test_drafts_are_not_visible_in_public_catalog(self):
         Show.objects.create(title="Unpublished Show", slug="unpublished-show")

@@ -17,7 +17,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from django.views.generic import DetailView, ListView
 from pgvector.django import CosineDistance
-from .models import SearchIndexEntry, Show, ShowEmbedding, WatchlistItem
+from .models import SearchIndexEntry, Show, ShowEmbedding, TasteProfile, WatchlistItem
 from .forms import WatchVaultSignupForm
 from .rag import EmbeddingError, create_embedding, create_guide_answer
 from .tvmaze import fetch_show, fetch_show_episodes, search_shows as search_tvmaze_shows, upsert_show
@@ -37,6 +37,15 @@ QUERY_GENRE_SIGNALS = {
     "mystery": {"mystery"},
     "romance": {"romance"},
     "anime": {"anime"},
+}
+
+VIBE_PROMPTS = {
+    TasteProfile.Vibe.FUNNY: "funny, uplifting comedy shows with an easy-to-enjoy tone",
+    TasteProfile.Vibe.DARK: "dark, atmospheric, intense TV shows",
+    TasteProfile.Vibe.MYSTERIOUS: "mysterious TV shows with suspense, secrets, or twists",
+    TasteProfile.Vibe.ACTION: "fast-paced action and adventure TV shows",
+    TasteProfile.Vibe.EMOTIONAL: "emotional, character-driven TV dramas",
+    TasteProfile.Vibe.SCARY: "scary horror and thriller TV shows",
 }
 
 MOOD_SIGNALS = {
@@ -130,7 +139,7 @@ def _guide_search_plan(query, context_query):
     return query, "new"
 
 
-def _guide_response_for(user, query, context_query="", shown_ids=None):
+def _guide_response_for(user, query, context_query="", shown_ids=None, preference_context=""):
     """Build a guarded, catalog-only AI Guide response for one member."""
     matches = []
     error = ""
@@ -151,6 +160,8 @@ def _guide_response_for(user, query, context_query="", shown_ids=None):
         else:
             try:
                 search_query, mode = _guide_search_plan(query, context_query)
+                if preference_context and mode == "new":
+                    search_query = f"{search_query}. Viewer taste: {preference_context}"
                 query_embedding = create_embedding(search_query)
                 embedding_queryset = ShowEmbedding.objects.filter(show__status=Show.Status.PUBLISHED)
                 required_genres = _requested_guide_genres(
@@ -189,6 +200,31 @@ def _guide_response_for(user, query, context_query="", shown_ids=None):
     return answer, matches, error, (search_query if query and not error else query), (mode if query and not error else "new")
 
 
+def _favorite_show_for_title(title):
+    """Resolve an optional favorite-show chat reply without importing anything new."""
+    title = title.strip()[:255]
+    if not title:
+        return None
+    exact = Show.objects.filter(status=Show.Status.PUBLISHED, title__iexact=title).first()
+    if exact:
+        return exact
+    return Show.objects.filter(status=Show.Status.PUBLISHED, title__icontains=title).order_by(
+        F("external_rating").desc(nulls_last=True), "title"
+    ).first()
+
+
+def _taste_context(vibe="", favorite_title="", profile=None):
+    """Create a concise retrieval hint from an explicit chat choice or saved profile."""
+    selected_vibe = vibe if vibe in VIBE_PROMPTS else (profile.preferred_vibe if profile else "")
+    parts = [VIBE_PROMPTS[selected_vibe]] if selected_vibe else []
+    favorite = _favorite_show_for_title(favorite_title) if favorite_title else (profile.favorite_show if profile else None)
+    if favorite:
+        parts.append(f"similar in tone to {favorite.title}")
+    elif favorite_title:
+        parts.append(f"similar in tone to {favorite_title[:120]}")
+    return "; ".join(parts), selected_vibe, favorite
+
+
 @login_required
 def semantic_guide(request):
     """Retain the legacy URL without presenting AI chat as its own page."""
@@ -201,7 +237,19 @@ def semantic_guide_api(request):
     query = request.POST.get("q", "").strip()
     context_query = request.POST.get("context_query", "").strip()
     shown_ids = [int(value) for value in request.POST.get("shown_ids", "").split(",") if value.isdigit()][:100]
-    answer, matches, error, topic_query, mode = _guide_response_for(request.user, query, context_query, shown_ids)
+    vibe = request.POST.get("vibe", "").strip()
+    favorite_title = request.POST.get("favorite_title", "").strip()
+    save_taste = request.POST.get("save_taste") == "1"
+    profile = TasteProfile.objects.filter(user=request.user).select_related("favorite_show").first()
+    preference_context, selected_vibe, favorite_show = _taste_context(vibe, favorite_title, profile)
+    if save_taste and selected_vibe:
+        profile, _created = TasteProfile.objects.get_or_create(user=request.user)
+        profile.preferred_vibe = selected_vibe
+        profile.favorite_show = favorite_show
+        profile.save(update_fields=("preferred_vibe", "favorite_show", "updated_at"))
+    answer, matches, error, topic_query, mode = _guide_response_for(
+        request.user, query, context_query, shown_ids, preference_context
+    )
     cards = "".join(
         render_to_string(
             "catalog/partials/guide_result_row.html",
@@ -217,6 +265,8 @@ def semantic_guide_api(request):
         "topic_query": topic_query,
         "mode": mode,
         "show_ids": [match.show_id for match in matches],
+        "taste_saved": bool(save_taste and selected_vibe),
+        "favorite_found": bool(favorite_show),
     })
 
 

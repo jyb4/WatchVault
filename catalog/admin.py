@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.admin import SimpleListFilter
 from django.utils import timezone
-from .models import AnimeArc, Genre, Show, WatchlistItem
+from .models import AnimeArc, Genre, Show, TasteProfile, WatchlistItem
 
 
 class EditorialReviewFilter(SimpleListFilter):
@@ -69,3 +69,11 @@ class AnimeArcAdmin(admin.ModelAdmin):
 
 
 admin.site.register(WatchlistItem)
+
+
+@admin.register(TasteProfile)
+class TasteProfileAdmin(admin.ModelAdmin):
+    list_display = ("user", "preferred_vibe", "favorite_show", "updated_at")
+    list_filter = ("preferred_vibe",)
+    search_fields = ("user__username", "favorite_show__title")
+    autocomplete_fields = ("user", "favorite_show")

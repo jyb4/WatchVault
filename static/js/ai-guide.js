@@ -11,7 +11,10 @@
   let activeTopic = "";
   let shownShowIds = [];
   let responseNumber = 0;
+  let selectedVibe = "";
+  let awaitingFavorite = false;
 
+  const vibeLabels = { funny: "Funny", dark: "Dark", mysterious: "Mysterious", action: "Action-packed", emotional: "Emotional", scary: "Scary" };
   const scrollToNewest = () => { log.scrollTop = log.scrollHeight; };
   const addMessage = (kind, text = "") => {
     const message = document.createElement("article");
@@ -23,6 +26,16 @@
     scrollToNewest();
     return message;
   };
+  const resetConversation = () => {
+    form.reset();
+    log.innerHTML = welcome;
+    activeTopic = "";
+    shownShowIds = [];
+    responseNumber = 0;
+    selectedVibe = "";
+    awaitingFavorite = false;
+    input.placeholder = "Ask WatchVault...";
+  };
   const setOpen = (open) => {
     drawer.classList.toggle("is-open", open);
     drawer.setAttribute("aria-hidden", String(!open));
@@ -30,37 +43,53 @@
     trigger.setAttribute("aria-expanded", String(open));
     document.body.classList.toggle("has-ai-guide-open", open);
     if (open) input.focus();
-    else {
-      form.reset();
-      log.innerHTML = welcome;
-      activeTopic = "";
-      shownShowIds = [];
-    }
+    else resetConversation();
   };
-  trigger.addEventListener("click", () => setOpen(true));
-  closeButton.addEventListener("click", () => setOpen(false));
-  backdrop.addEventListener("click", () => setOpen(false));
-  document.addEventListener("keydown", (event) => { if (event.key === "Escape") setOpen(false); });
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      form.requestSubmit();
+  const appendAnswer = (message, answer, evidenceTargetPrefix) => {
+    const answerLines = answer.split(/\r?\n/).map((line) => line.replace(/^[-*•]\s*/, "").trim()).filter(Boolean);
+    if (answerLines.length > 1) {
+      const list = document.createElement("ul");
+      list.className = "ask-vault-answer-list";
+      answerLines.forEach((line) => {
+        const item = document.createElement("li");
+        const citation = line.match(/^\[(\d+)\]\s*/);
+        const citedLine = citation ? line.slice(citation[0].length) : line;
+        if (citation) {
+          const sourceLink = document.createElement("a");
+          sourceLink.className = "ask-vault-citation";
+          sourceLink.href = `#${evidenceTargetPrefix}${citation[1]}`;
+          sourceLink.textContent = `[${citation[1]}]`;
+          sourceLink.setAttribute("aria-label", `View catalog evidence ${citation[1]}`);
+          item.append(sourceLink, document.createTextNode(" "));
+        }
+        const separator = citedLine.indexOf(":");
+        if (separator > 0) {
+          const title = document.createElement("strong");
+          title.textContent = citedLine.slice(0, separator);
+          item.append(title, document.createTextNode(citedLine.slice(separator)));
+        } else item.append(citedLine);
+        list.append(item);
+      });
+      message.append(list);
+      return;
     }
-  });
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const query = input.value.trim();
+    const text = document.createElement("p");
+    text.textContent = answer;
+    message.append(text);
+  };
+  const sendGuideRequest = async ({ query, displayQuery = query, vibe = "", favoriteTitle = "", saveTaste = false }) => {
     const submit = form.querySelector("button[type='submit']");
     if (!query || submit.disabled) return;
-    // Preserve the question before clearing the composer. FormData is created
-    // after the visual reset so the message stays in the request as well.
     const requestData = new FormData(form);
     requestData.set("q", query);
     if (activeTopic) {
       requestData.set("context_query", activeTopic);
       requestData.set("shown_ids", shownShowIds.join(","));
     }
-    addMessage("user", query);
+    if (vibe) requestData.set("vibe", vibe);
+    if (favoriteTitle) requestData.set("favorite_title", favoriteTitle);
+    if (saveTaste) requestData.set("save_taste", "1");
+    addMessage("user", displayQuery);
     input.value = "";
     submit.disabled = true;
     const pending = addMessage("assistant is-loading", "Finding shows in the Vault…");
@@ -75,38 +104,13 @@
       else shownShowIds = [...new Set([...shownShowIds, ...(data.show_ids || [])])];
       pending.classList.remove("is-loading");
       pending.innerHTML = "";
-      const answerLines = data.answer.split(/\r?\n/).map((line) => line.replace(/^[-*•]\s*/, "").trim()).filter(Boolean);
-      if (answerLines.length > 1) {
-        const list = document.createElement("ul");
-        list.className = "ask-vault-answer-list";
-        answerLines.forEach((line) => {
-          const item = document.createElement("li");
-          const citation = line.match(/^\[(\d+)\]\s*/);
-          const citedLine = citation ? line.slice(citation[0].length) : line;
-          if (citation) {
-            const sourceLink = document.createElement("a");
-            sourceLink.className = "ask-vault-citation";
-            sourceLink.href = `#${evidenceTargetPrefix}${citation[1]}`;
-            sourceLink.textContent = `[${citation[1]}]`;
-            sourceLink.setAttribute("aria-label", `View catalog evidence ${citation[1]}`);
-            item.append(sourceLink, document.createTextNode(" "));
-          }
-          const separator = citedLine.indexOf(":");
-          if (separator > 0) {
-            const title = document.createElement("strong");
-            title.textContent = citedLine.slice(0, separator);
-            item.append(title, document.createTextNode(citedLine.slice(separator)));
-          } else {
-            item.append(citedLine);
-          }
-          list.append(item);
-        });
-        pending.append(list);
-      } else {
-        const text = document.createElement("p");
-        text.textContent = data.answer;
-        pending.append(text);
+      if (data.taste_saved) {
+        const saved = document.createElement("p");
+        saved.className = "ask-vault-profile-note";
+        saved.textContent = data.favorite_found ? "I’ll use this vibe and favorite show for future picks." : "I’ll use this vibe for future picks.";
+        pending.append(saved);
       }
+      appendAnswer(pending, data.answer, evidenceTargetPrefix);
       if (data.cards) {
         const sources = document.createElement("section");
         sources.className = "ask-vault-sources";
@@ -127,5 +131,54 @@
       input.focus();
       scrollToNewest();
     }
+  };
+
+  trigger.addEventListener("click", () => setOpen(true));
+  closeButton.addEventListener("click", () => setOpen(false));
+  backdrop.addEventListener("click", () => setOpen(false));
+  document.addEventListener("keydown", (event) => { if (event.key === "Escape") setOpen(false); });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+  });
+  log.addEventListener("click", (event) => {
+    const vibeButton = event.target.closest("[data-ai-guide-vibe]");
+    if (vibeButton) {
+      selectedVibe = vibeButton.dataset.aiGuideVibe;
+      awaitingFavorite = true;
+      addMessage("user", vibeLabels[selectedVibe] || selectedVibe);
+      const followup = addMessage("assistant", "Great choice. Name one show you loved, or skip and I’ll make picks from that vibe.");
+      const controls = document.createElement("div");
+      controls.className = "ask-vault-followup";
+      const skip = document.createElement("button");
+      skip.type = "button";
+      skip.className = "ask-vault-skip";
+      skip.dataset.aiGuideSkipFavorite = "true";
+      skip.textContent = "Skip for now";
+      controls.append(skip);
+      followup.append(controls);
+      input.placeholder = "Name a show you loved...";
+      input.focus();
+      return;
+    }
+    if (event.target.closest("[data-ai-guide-skip-favorite]") && selectedVibe && awaitingFavorite) {
+      awaitingFavorite = false;
+      input.placeholder = "Ask WatchVault...";
+      sendGuideRequest({ query: `${selectedVibe} TV shows`, displayQuery: "Skip for now", vibe: selectedVibe, saveTaste: true });
+    }
+  });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const typed = input.value.trim();
+    if (!typed) return;
+    if (awaitingFavorite && selectedVibe) {
+      awaitingFavorite = false;
+      input.placeholder = "Ask WatchVault...";
+      sendGuideRequest({ query: `${selectedVibe} TV shows`, displayQuery: typed, vibe: selectedVibe, favoriteTitle: typed, saveTaste: true });
+      return;
+    }
+    sendGuideRequest({ query: typed });
   });
 })();

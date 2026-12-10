@@ -323,3 +323,10 @@ button, input, select { font:inherit; }
 .ref-trending-card { grid-template-columns:34px 78px minmax(0,1fr); min-height:116px; padding:.75rem .9rem; }
 .ref-trend-art { width:78px; height:100px; }
 @media (max-width:480px) { .ref-trending-card { grid-template-columns:30px 70px minmax(0,1fr); min-height:104px; }.ref-trend-art { width:70px; height:90px; } }
+
+.ask-vault-quick-replies { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.65rem; }
+.ask-vault-quick-replies button, .ask-vault-skip { min-height:30px; padding:.35rem .58rem; border:1px solid var(--line); border-radius:999px; background:var(--slate-850); color:var(--muted-strong); font:750 .72rem "Manrope",sans-serif; cursor:pointer; }
+.ask-vault-quick-replies button:hover, .ask-vault-skip:hover { border-color:var(--accent); color:var(--ink); background:var(--accent-soft); }
+.ask-vault-message .ask-vault-followup { margin-top:.55rem; }
+.ask-vault-message .ask-vault-followup p { margin-bottom:.45rem; }
+.ask-vault-profile-note { margin:0 0 .55rem!important; color:var(--accent-strong); font-size:.72rem; font-weight:750; }
