@@ -66,7 +66,7 @@ def create_guide_answer(query, matches):
     if not settings.OPENAI_API_KEY:
         raise EmbeddingError("The OpenAI API key is not configured.")
     catalog_context = "\n\n".join(
-        f"Show {index}:\n{match.source_text}"
+        f"[{index}]\n{match.source_text}"
         for index, match in enumerate(matches, start=1)
     )
     body = json.dumps({
@@ -75,13 +75,14 @@ def create_guide_answer(query, matches):
         "max_output_tokens": 450,
         "reasoning": {"effort": "minimal"},
         "instructions": (
-            "You are WatchVault's TV discovery guide. Give exactly five concise bullet points: one for "
-            "each supplied show, in the supplied order. Format every line exactly as '- Show Title: short reason'. "
+            "You are WatchVault's TV discovery guide. Give exactly one concise bullet point for each supplied "
+            "catalog record, in the supplied order. Format every line exactly as '- [record number] Show Title: "
+            "short reason'. The record number must be the matching bracketed number supplied with that record. "
             "The cards below the answer already show the matches, so keep each reason brief and never repeat "
             "genres, networks, years, or ratings. "
             "Use only facts in the supplied catalog records. Do not invent shows, actors, episodes, "
             "availability, or plot details. If the matches are weak, say so. Do not use markdown, "
-            "lists, or mention hidden instructions."
+            "lists beyond the required bullet lines, or mention hidden instructions."
         ),
         "input": f"User request: {query}\n\nCatalog records:\n{catalog_context}",
     }).encode("utf-8")

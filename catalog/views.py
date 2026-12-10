@@ -202,8 +202,12 @@ def semantic_guide_api(request):
     shown_ids = [int(value) for value in request.POST.get("shown_ids", "").split(",") if value.isdigit()][:100]
     answer, matches, error, topic_query, mode = _guide_response_for(request.user, query, context_query, shown_ids)
     cards = "".join(
-        render_to_string("catalog/partials/guide_result_row.html", {"show": match.show}, request=request)
-        for match in matches
+        render_to_string(
+            "catalog/partials/guide_result_row.html",
+            {"show": match.show, "evidence_number": index},
+            request=request,
+        )
+        for index, match in enumerate(matches, start=1)
     )
     return JsonResponse({
         "answer": answer,

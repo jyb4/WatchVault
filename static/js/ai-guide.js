@@ -79,13 +79,23 @@
         list.className = "ask-vault-answer-list";
         answerLines.forEach((line) => {
           const item = document.createElement("li");
-          const separator = line.indexOf(":");
+          const citation = line.match(/^\[(\d+)\]\s*/);
+          const citedLine = citation ? line.slice(citation[0].length) : line;
+          if (citation) {
+            const sourceLink = document.createElement("a");
+            sourceLink.className = "ask-vault-citation";
+            sourceLink.href = `#catalog-evidence-${citation[1]}`;
+            sourceLink.textContent = `[${citation[1]}]`;
+            sourceLink.setAttribute("aria-label", `View catalog evidence ${citation[1]}`);
+            item.append(sourceLink, document.createTextNode(" "));
+          }
+          const separator = citedLine.indexOf(":");
           if (separator > 0) {
             const title = document.createElement("strong");
-            title.textContent = line.slice(0, separator);
-            item.append(title, document.createTextNode(line.slice(separator)));
+            title.textContent = citedLine.slice(0, separator);
+            item.append(title, document.createTextNode(citedLine.slice(separator)));
           } else {
-            item.textContent = line;
+            item.append(citedLine);
           }
           list.append(item);
         });

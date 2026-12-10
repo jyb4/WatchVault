@@ -1,5 +1,6 @@
 from unittest.mock import patch
 from datetime import timedelta
+from types import SimpleNamespace
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
@@ -34,6 +35,33 @@ class CatalogVisibilityTests(TestCase):
         response = self.client.get(reverse("semantic-guide"))
 
         self.assertRedirects(response, f"{reverse('login')}?next={reverse('semantic-guide')}")
+
+    @patch("catalog.views._guide_response_for")
+    def test_ai_guide_cards_are_numbered_catalog_evidence(self, guide_response):
+        user = get_user_model().objects.create_user(username="evidence-member", password="test-password")
+        first = Show.objects.create(
+            title="Evidence One", slug="evidence-one", status=Show.Status.PUBLISHED,
+            synopsis="A stored catalog summary for the first recommendation.",
+        )
+        second = Show.objects.create(
+            title="Evidence Two", slug="evidence-two", status=Show.Status.PUBLISHED,
+            synopsis="A stored catalog summary for the second recommendation.",
+        )
+        guide_response.return_value = (
+            "- [1] Evidence One: a close match\n- [2] Evidence Two: another close match",
+            [SimpleNamespace(show=first, show_id=first.pk), SimpleNamespace(show=second, show_id=second.pk)],
+            "", "test query", "new",
+        )
+        self.client.force_login(user)
+
+        response = self.client.post(reverse("semantic-guide-api"), {"q": "test query"})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["answer"].splitlines()[0], "- [1] Evidence One: a close match")
+        self.assertIn('id="catalog-evidence-1"', response.json()["cards"])
+        self.assertIn('id="catalog-evidence-2"', response.json()["cards"])
+        self.assertIn("Catalog record", response.json()["cards"])
+        self.assertIn("stored catalog summary", response.json()["cards"])
 
     def test_drafts_are_not_visible_in_public_catalog(self):
         Show.objects.create(title="Unpublished Show", slug="unpublished-show")
