@@ -463,26 +463,26 @@ class HomeView(ListView):
         hero_ids = {show.pk for show in hero_slides}
         context["hero_slides"] = hero_slides
         homepage_ready = self._homepage_ready()
-        trending = list(homepage_ready.filter(homepage_trending=True).exclude(pk__in=hero_ids).order_by(
-            "-editorial_priority", F("external_rating").desc(nulls_last=True), "title"
-        )[:6])
-        if len(trending) < 6:
-            claimed = hero_ids | {show.pk for show in trending}
-            trending.extend(homepage_ready.exclude(pk__in=claimed).order_by(
-                "-editorial_priority", F("external_rating").desc(nulls_last=True), "title"
-            )[:6 - len(trending)])
-        context["trending"] = trending
-        claimed_ids = hero_ids | {show.pk for show in trending}
         # A search/import timestamp is not a release date. Only the daily TVmaze
         # schedule sync may set latest_episode_airdate, so user searches cannot
         # push an old show into Latest Releases.
-        fresh = list(homepage_ready.exclude(pk__in=claimed_ids).filter(
+        fresh = list(homepage_ready.exclude(pk__in=hero_ids).filter(
             latest_episode_airdate__gte=timezone.localdate() - timedelta(days=14),
             latest_episode_airdate__lte=timezone.localdate(),
         ).order_by("-latest_episode_airdate", "-editorial_priority", F("external_rating").desc(nulls_last=True), "title")[:14])
         context["recently_added"] = fresh[:7]
         context["fresh_this_week"] = fresh[7:14]
-        claimed_ids |= {show.pk for show in fresh}
+        claimed_ids = hero_ids | {show.pk for show in fresh}
+        trending = list(homepage_ready.filter(homepage_trending=True).exclude(pk__in=claimed_ids).order_by(
+            "-editorial_priority", F("external_rating").desc(nulls_last=True), "title"
+        )[:6])
+        if len(trending) < 6:
+            claimed = claimed_ids | {show.pk for show in trending}
+            trending.extend(homepage_ready.exclude(pk__in=claimed).order_by(
+                "-editorial_priority", F("external_rating").desc(nulls_last=True), "title"
+            )[:6 - len(trending)])
+        context["trending"] = trending
+        claimed_ids |= {show.pk for show in trending}
         top_rated = list(homepage_ready.exclude(pk__in=claimed_ids).order_by(
             F("external_rating").desc(nulls_last=True), "title"
         )[:15])
