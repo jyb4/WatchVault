@@ -150,6 +150,12 @@
     resetConversation();
     input.focus();
   });
+  document.querySelectorAll("[data-ai-guide-fill]").forEach((button) => {
+    button.addEventListener("click", () => {
+      input.value = button.dataset.aiGuideFill || "";
+      input.focus();
+    });
+  });
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();

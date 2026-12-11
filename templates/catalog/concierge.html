@@ -7,12 +7,19 @@
     <div class="studio-rail-rule"></div>
     <nav class="studio-nav" aria-label="Primary navigation">
       <a class="is-active" href="{% url 'home' %}"><span aria-hidden="true">✦</span> Concierge</a>
-      <a href="{% url 'watchlist' %}"><span aria-hidden="true">□</span> Watch Vault</a>
       <a href="{% url 'discover' %}"><span aria-hidden="true">↗</span> Discover</a>
+      <a href="{% url 'watchlist' %}"><span aria-hidden="true">□</span> Watch Vault</a>
     </nav>
     {% if user.is_authenticated %}
+      <section class="studio-quick-prompts" aria-label="Quick prompts">
+        <p class="studio-label">QUICK PROMPTS <span>1-TAP</span></p>
+        <button type="button" data-ai-guide-fill="Recommend a show for me">Find me a show <b>→</b></button>
+        <button type="button" data-ai-guide-fill="Recommend something based on my watchlist">Pick from my Vault <b>→</b></button>
+        <button type="button" data-ai-guide-fill="What should I watch that is new?">What’s new for me? <b>→</b></button>
+        <button type="button" data-ai-guide-fill="What should I continue watching?">What should I continue? <b>→</b></button>
+      </section>
       <section class="studio-profile" aria-label="Your taste profile">
-        <p class="studio-label">YOUR TASTE PROFILE</p>
+        <p class="studio-label">SESSION TASTE</p>
         <strong>{{ concierge_taste_label }}</strong>
         <p>{{ concierge_taste_detail }}</p>
       </section>
@@ -21,21 +28,19 @@
   </aside>
 
   <section class="studio-stage">
-    <header class="studio-status"><span><i></i> Grounded in your catalog</span>{% if user.is_authenticated %}<button type="button" data-ai-guide-reset>New conversation</button>{% endif %}</header>
+    <header class="studio-status"><span><i></i> AI concierge · catalog evidence</span>{% if user.is_authenticated %}<button type="button" data-ai-guide-reset>Reset session</button>{% endif %}</header>
     <div class="studio-dialogue">
       <section class="studio-intro">
-        <p class="studio-kicker">WATCHVAULT / PERSONAL CONCIERGE</p>
+        <p class="studio-kicker">ONE-QUESTION TV CONCIERGE</p>
         <h1>What are you in the mood to watch?</h1>
-        <p>Describe the feeling, genre, or show you want. I’ll recommend from WatchVault’s catalog and show the record behind every pick.</p>
+        <p>Tell me your vibe, a show you loved, or the time you have. I’ll make a grounded recommendation and show the catalog evidence behind it.</p>
       </section>
       {% if user.is_authenticated %}
       <section class="studio-chat" data-ai-guide-concierge aria-label="WatchVault Concierge chat">
-        <div class="studio-prompt-strip" aria-label="Start with a mood">
-          <button type="button" data-ai-guide-vibe="funny">Make me laugh</button><button type="button" data-ai-guide-vibe="dark">Something dark</button><button type="button" data-ai-guide-vibe="mysterious">Keep me guessing</button><button type="button" data-ai-guide-vibe="action">High energy</button><button type="button" data-ai-guide-vibe="emotional">Make me feel</button><button type="button" data-ai-guide-vibe="scary">Scare me</button>
-        </div>
         <div class="ask-vault-chat-log" data-ai-guide-log aria-live="polite">
           <article class="ask-vault-message assistant"><p>I’m ready when you are. Tell me what you want to watch, or choose a mood above.</p></article>
         </div>
+        <div class="studio-command-row" aria-label="Example questions"><span>Try:</span><button type="button" data-ai-guide-fill="Something tense and mysterious">Something tense and mysterious</button><button type="button" data-ai-guide-fill="A funny show I can finish quickly">A funny show I can finish quickly</button><button type="button" data-ai-guide-fill="Dark horror shows">Dark horror shows</button></div>
         <form data-ai-guide-form action="{% url 'semantic-guide-api' %}" method="post">{% csrf_token %}<label class="sr-only" for="concierge-input">Ask WatchVault</label><div class="ask-vault-composer"><input id="concierge-input" name="q" type="text" maxlength="300" placeholder="Describe what you want to watch..." required><button type="submit" aria-label="Send message">↑</button></div><small>Press Enter to send.</small></form>
         <p class="ask-vault-privacy">Recommendations are based on WatchVault catalog records. Please leave out personal information.</p>
       </section>
