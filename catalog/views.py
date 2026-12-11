@@ -654,6 +654,22 @@ class ShowDetailView(DetailView):
         return context
 
 
+class V2ShowDetailView(ShowDetailView):
+    """Concierge-native show profile that reuses the existing detail data."""
+
+    template_name = "catalog/show_detail_v2.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["is_concierge"] = True
+        initial_group = next(
+            (group for group in context["episode_groups"] if group["key"] == context["initial_episode_group_key"]),
+            None,
+        )
+        context["v2_episode_group"] = initial_group
+        return context
+
+
 def episode_page(request, slug):
     """Return one compact episode-guide page, or the page containing an overall episode."""
     show = get_object_or_404(Show, slug=slug, status=Show.Status.PUBLISHED)

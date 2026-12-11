@@ -72,6 +72,19 @@ class CatalogVisibilityTests(TestCase):
         self.assertIn('id="catalog-evidence-2"', response.json()["cards"])
         self.assertIn("Catalog record", response.json()["cards"])
         self.assertIn("stored catalog summary", response.json()["cards"])
+        self.assertIn(reverse("v2-show-detail", args=[first.slug]), response.json()["cards"])
+
+    def test_v2_show_detail_keeps_concierge_results_in_v2(self):
+        show = Show.objects.create(
+            title="V2 Evidence", slug="v2-evidence", status=Show.Status.PUBLISHED,
+            synopsis="A show profile rendered inside the concierge design.", external_rating=8.1,
+        )
+
+        response = self.client.get(reverse("v2-show-detail", args=[show.slug]))
+
+        self.assertContains(response, "Show profile · WatchVault catalog")
+        self.assertContains(response, "V2 Evidence")
+        self.assertContains(response, "Back to Concierge")
 
     @patch("catalog.views._guide_response_for")
     def test_chat_vibe_and_favorite_save_a_taste_profile(self, guide_response):
