@@ -37,6 +37,8 @@ class CatalogVisibilityTests(TestCase):
         self.assertRedirects(response, f"{reverse('login')}?next={reverse('semantic-guide')}")
 
     def test_homepage_is_the_ai_concierge_and_discover_keeps_browsing(self):
+        user = get_user_model().objects.create_user(username="concierge-member", password="test-password")
+        self.client.force_login(user)
         concierge = self.client.get(reverse("home"))
         discover = self.client.get(reverse("discover"))
 
