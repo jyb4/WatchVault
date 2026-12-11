@@ -34,6 +34,16 @@ class ConciergeView(TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context["is_concierge"] = True
+        context["concierge_taste_label"] = "Still learning your taste"
+        context["concierge_taste_detail"] = "Choose a mood and a favorite show to personalize future picks."
+        if self.request.user.is_authenticated:
+            profile = TasteProfile.objects.filter(user=self.request.user).first()
+            if profile and profile.preferred_vibe:
+                context["concierge_taste_label"] = f"Leans {profile.get_preferred_vibe_display().lower()}"
+                context["concierge_taste_detail"] = (
+                    f"Based on your {profile.get_preferred_vibe_display().lower()} vibe"
+                    + (f" and love for {profile.favorite_show.title}." if profile.favorite_show else ".")
+                )
         return context
 
 QUERY_GENRE_SIGNALS = {

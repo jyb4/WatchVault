@@ -1,22 +1,47 @@
 {% extends "base.html" %}
 {% load static %}
 {% block content %}
-<main class="concierge-page">
-  <div class="concierge-brand" aria-label="WatchVault">Watch<span>Vault</span><small>CONCIERGE</small></div>
-  <section class="concierge-intro">
-    <p class="eyebrow">WATCHVAULT CONCIERGE</p>
-    <h1>Your personal TV concierge.</h1>
-    <p>Tell me what you feel like watching. I’ll make a grounded recommendation, explain why it fits, and show the catalog record behind it.</p>
-  </section>
-  {% if user.is_authenticated %}
-  <section class="concierge-chat" data-ai-guide-concierge aria-label="WatchVault Concierge chat">
-    <div class="ask-vault-chat-log" data-ai-guide-log aria-live="polite">
-      <article class="ask-vault-message assistant"><p>Tell me a genre, mood, or type of show. Or start with a quick vibe:</p><div class="ask-vault-quick-replies"><button type="button" data-ai-guide-vibe="funny">Funny</button><button type="button" data-ai-guide-vibe="dark">Dark</button><button type="button" data-ai-guide-vibe="mysterious">Mysterious</button><button type="button" data-ai-guide-vibe="action">Action</button><button type="button" data-ai-guide-vibe="emotional">Emotional</button><button type="button" data-ai-guide-vibe="scary">Scary</button></div></article>
+<main class="studio-shell">
+  <aside class="studio-rail" aria-label="WatchVault navigation">
+    <a class="studio-brand" href="{% url 'home' %}" aria-label="WatchVault Concierge">Watch<span>Vault</span><small>CONCIERGE</small></a>
+    <div class="studio-rail-rule"></div>
+    <nav class="studio-nav" aria-label="Primary navigation">
+      <a class="is-active" href="{% url 'home' %}"><span aria-hidden="true">✦</span> Concierge</a>
+      <a href="{% url 'watchlist' %}"><span aria-hidden="true">□</span> Watch Vault</a>
+      <a href="{% url 'discover' %}"><span aria-hidden="true">↗</span> Discover</a>
+    </nav>
+    {% if user.is_authenticated %}
+      <section class="studio-profile" aria-label="Your taste profile">
+        <p class="studio-label">YOUR TASTE PROFILE</p>
+        <strong>{{ concierge_taste_label }}</strong>
+        <p>{{ concierge_taste_detail }}</p>
+      </section>
+      <form class="studio-logout" method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>
+    {% endif %}
+  </aside>
+
+  <section class="studio-stage">
+    <header class="studio-status"><span><i></i> Grounded in your catalog</span>{% if user.is_authenticated %}<button type="button" data-ai-guide-reset>New conversation</button>{% endif %}</header>
+    <div class="studio-dialogue">
+      <section class="studio-intro">
+        <p class="studio-kicker">WATCHVAULT / PERSONAL CONCIERGE</p>
+        <h1>What are you in the mood to watch?</h1>
+        <p>Describe the feeling, genre, or show you want. I’ll recommend from WatchVault’s catalog and show the record behind every pick.</p>
+      </section>
+      {% if user.is_authenticated %}
+      <section class="studio-chat" data-ai-guide-concierge aria-label="WatchVault Concierge chat">
+        <div class="studio-prompt-strip" aria-label="Start with a mood">
+          <button type="button" data-ai-guide-vibe="funny">Make me laugh</button><button type="button" data-ai-guide-vibe="dark">Something dark</button><button type="button" data-ai-guide-vibe="mysterious">Keep me guessing</button><button type="button" data-ai-guide-vibe="action">High energy</button><button type="button" data-ai-guide-vibe="emotional">Make me feel</button><button type="button" data-ai-guide-vibe="scary">Scare me</button>
+        </div>
+        <div class="ask-vault-chat-log" data-ai-guide-log aria-live="polite">
+          <article class="ask-vault-message assistant"><p>I’m ready when you are. Tell me what you want to watch, or choose a mood above.</p></article>
+        </div>
+        <form data-ai-guide-form action="{% url 'semantic-guide-api' %}" method="post">{% csrf_token %}<label class="sr-only" for="concierge-input">Ask WatchVault</label><div class="ask-vault-composer"><input id="concierge-input" name="q" type="text" maxlength="300" placeholder="Describe what you want to watch..." required><button type="submit" aria-label="Send message">↑</button></div><small>Press Enter to send.</small></form>
+        <p class="ask-vault-privacy">Recommendations are based on WatchVault catalog records. Please leave out personal information.</p>
+      </section>
+      {% else %}<section class="studio-signin"><p>Sign in to begin a private, evidence-backed conversation about what to watch.</p><a class="button primary" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in to ask WatchVault</a><a href="{% url 'signup' %}">Create a free account</a></section>{% endif %}
     </div>
-    <form data-ai-guide-form action="{% url 'semantic-guide-api' %}" method="post">{% csrf_token %}<label class="sr-only" for="concierge-input">Ask WatchVault</label><div class="ask-vault-composer"><input id="concierge-input" name="q" type="text" maxlength="300" placeholder="Tell WatchVault what you feel like watching..." required><button type="submit" aria-label="Send message">↑</button></div><small>Press Enter to send.</small></form>
-    <p class="ask-vault-privacy">Grounded in WatchVault catalog records. Please leave out personal information.</p>
   </section>
-  {% else %}<section class="concierge-signin"><p>Sign in to get personalized, evidence-backed recommendations.</p><a class="button primary" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in to ask WatchVault</a></section>{% endif %}
 </main>
 {% endblock %}
 {% block scripts %}{% if user.is_authenticated %}<script src="{% static 'js/ai-guide.js' %}" defer></script>{% endif %}{% endblock %}

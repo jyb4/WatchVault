@@ -146,15 +146,17 @@
     input.focus();
     log.querySelector("[data-ai-guide-vibe]")?.scrollIntoView({ behavior: "smooth", block: "center" });
   });
+  document.querySelector("[data-ai-guide-reset]")?.addEventListener("click", () => {
+    resetConversation();
+    input.focus();
+  });
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
       form.requestSubmit();
     }
   });
-  log.addEventListener("click", (event) => {
-    const vibeButton = event.target.closest("[data-ai-guide-vibe]");
-    if (vibeButton) {
+  const handleVibe = (vibeButton) => {
       selectedVibe = vibeButton.dataset.aiGuideVibe;
       awaitingFavorite = true;
       addMessage("user", vibeLabels[selectedVibe] || selectedVibe);
@@ -170,6 +172,14 @@
       followup.append(controls);
       input.placeholder = "Name a show you loved...";
       input.focus();
+  };
+  document.querySelectorAll("[data-ai-guide-vibe]").forEach((button) => {
+    if (!log.contains(button)) button.addEventListener("click", () => handleVibe(button));
+  });
+  log.addEventListener("click", (event) => {
+    const vibeButton = event.target.closest("[data-ai-guide-vibe]");
+    if (vibeButton) {
+      handleVibe(vibeButton);
       return;
     }
     if (event.target.closest("[data-ai-guide-skip-favorite]") && selectedVibe && awaitingFavorite) {
