@@ -43,7 +43,7 @@ class CatalogVisibilityTests(TestCase):
         discover = self.client.get(reverse("discover"))
 
         self.assertContains(concierge, "What are you in the mood to watch?")
-        self.assertContains(concierge, "ONE-QUESTION TV CONCIERGE")
+        self.assertContains(concierge, "1-Show Precision Engine")
         self.assertContains(discover, "Latest Releases")
 
     @patch("catalog.views._guide_response_for")
