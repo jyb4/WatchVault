@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <link rel="stylesheet" href="{% static 'css/search.css' %}">
   <link rel="stylesheet" href="{% static 'css/design-v2.css' %}">
+  {% block extra_head %}{% endblock %}
 </head>
 <body class="streaming-shell{% if is_concierge %} concierge-shell{% endif %}">
   <header class="ref-header" data-header>

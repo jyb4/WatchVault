@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% load static %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/concierge.css' %}">{% endblock %}
 {% block content %}
-<main class="studio-shell">
+<main class="studio-shell" data-concierge-theme="rosewood">
   <aside class="studio-rail" aria-label="WatchVault navigation">
     <a class="studio-brand" href="{% url 'home' %}" aria-label="WatchVault Concierge">Watch<span>Vault</span><small>CONCIERGE</small></a>
     <div class="studio-rail-rule"></div>
@@ -23,12 +24,17 @@
         <strong>{{ concierge_taste_label }}</strong>
         <p>{{ concierge_taste_detail }}</p>
       </section>
+      <section class="studio-themes" aria-label="Choose a color theme">
+        <button type="button" data-concierge-theme-button="rosewood"><i></i>Rosewood</button>
+        <button type="button" data-concierge-theme-button="sage-clay"><i></i>Sage Clay</button>
+        <button type="button" data-concierge-theme-button="noir-violet"><i></i>Noir Violet</button>
+      </section>
       <form class="studio-logout" method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>
     {% endif %}
   </aside>
 
   <section class="studio-stage">
-    <header class="studio-status"><span><i></i> AI concierge · catalog evidence</span>{% if user.is_authenticated %}<button type="button" data-ai-guide-reset>Reset session</button>{% endif %}</header>
+    <header class="studio-status"><span><i></i> WatchVault AI · catalog evidence</span>{% if user.is_authenticated %}<button type="button" data-ai-guide-reset>Reset session</button>{% endif %}</header>
     <div class="studio-dialogue">
       <section class="studio-intro">
         <p class="studio-kicker">ONE-QUESTION TV CONCIERGE</p>
@@ -49,4 +55,4 @@
   </section>
 </main>
 {% endblock %}
-{% block scripts %}{% if user.is_authenticated %}<script src="{% static 'js/ai-guide.js' %}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}<script src="{% static 'js/concierge-theme.js' %}" defer></script>{% if user.is_authenticated %}<script src="{% static 'js/ai-guide.js' %}" defer></script>{% endif %}{% endblock %}
