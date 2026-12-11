@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load static %}
+{% block content %}
+<main class="concierge-page">
+  <section class="concierge-intro">
+    <p class="eyebrow">WATCHVAULT CONCIERGE</p>
+    <h1>What are you in the mood to watch?</h1>
+    <p>Your personal TV expert uses your taste, Watch Vault, and factual catalog records to help you decide quickly.</p>
+  </section>
+  {% if user.is_authenticated %}
+  <section class="concierge-chat" data-ai-guide-concierge aria-label="WatchVault Concierge chat">
+    <div class="ask-vault-chat-log" data-ai-guide-log aria-live="polite">
+      <article class="ask-vault-message assistant"><p>Tell me a genre, mood, or type of show. Or start with a quick vibe:</p><div class="ask-vault-quick-replies"><button type="button" data-ai-guide-vibe="funny">Funny</button><button type="button" data-ai-guide-vibe="dark">Dark</button><button type="button" data-ai-guide-vibe="mysterious">Mysterious</button><button type="button" data-ai-guide-vibe="action">Action</button><button type="button" data-ai-guide-vibe="emotional">Emotional</button><button type="button" data-ai-guide-vibe="scary">Scary</button></div></article>
+    </div>
+    <form data-ai-guide-form action="{% url 'semantic-guide-api' %}" method="post">{% csrf_token %}<label class="sr-only" for="concierge-input">Ask WatchVault</label><div class="ask-vault-composer"><input id="concierge-input" name="q" type="text" maxlength="300" placeholder="Tell WatchVault what you feel like watching..." required><button type="submit" aria-label="Send message">↑</button></div><small>Press Enter to send.</small></form>
+    <div class="concierge-shortcuts" aria-label="Concierge shortcuts"><button type="button" data-concierge-start>Find me a show</button><a href="{% url 'watchlist' %}">Pick from my Vault</a><a href="{% url 'discover' %}">What’s new for me?</a><a href="{% url 'watchlist' %}">What should I continue?</a></div>
+    <p class="ask-vault-privacy">Please leave out personal information. Vibes you choose can guide future recommendations.</p>
+  </section>
+  {% else %}<section class="concierge-signin"><p>Sign in to get personalized, evidence-backed recommendations.</p><a class="button primary" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in to ask WatchVault</a></section>{% endif %}
+</main>
+{% endblock %}
+{% block scripts %}{% if user.is_authenticated %}<script src="{% static 'js/ai-guide.js' %}" defer></script>{% endif %}{% endblock %}

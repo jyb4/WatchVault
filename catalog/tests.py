@@ -36,6 +36,14 @@ class CatalogVisibilityTests(TestCase):
 
         self.assertRedirects(response, f"{reverse('login')}?next={reverse('semantic-guide')}")
 
+    def test_homepage_is_the_ai_concierge_and_discover_keeps_browsing(self):
+        concierge = self.client.get(reverse("home"))
+        discover = self.client.get(reverse("discover"))
+
+        self.assertContains(concierge, "What are you in the mood to watch?")
+        self.assertContains(concierge, "Find me a show")
+        self.assertContains(discover, "Latest Releases")
+
     @patch("catalog.views._guide_response_for")
     def test_ai_guide_cards_are_numbered_catalog_evidence(self, guide_response):
         user = get_user_model().objects.create_user(username="evidence-member", password="test-password")
@@ -440,7 +448,7 @@ class CatalogVisibilityTests(TestCase):
         WatchlistItem.objects.create(user=user, show=planned, status=WatchlistItem.Status.PLAN_TO_WATCH)
         self.client.force_login(user)
 
-        response = self.client.get(reverse("home"))
+        response = self.client.get(reverse("discover"))
 
         self.assertContains(response, "Continue Watching")
         self.assertContains(response, "S3 · Ep5 - Overall Ep:5")
@@ -535,7 +543,7 @@ class CatalogVisibilityTests(TestCase):
                 poster_url=f"https://example.com/{number}.jpg", synopsis="A complete show.",
             )
 
-        response = self.client.get(reverse("home"))
+        response = self.client.get(reverse("discover"))
 
         hero_ids = {show.pk for show in response.context["hero_slides"]}
         latest_ids = {show.pk for show in response.context["recently_added"]}
@@ -561,7 +569,7 @@ class CatalogVisibilityTests(TestCase):
             latest_episode_airdate=timezone.localdate(),
         )
 
-        response = self.client.get(reverse("home"))
+        response = self.client.get(reverse("discover"))
 
         latest_ids = {show.pk for show in response.context["recently_added"]}
         self.assertIn(recent_release.pk, latest_ids)

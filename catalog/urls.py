@@ -2,7 +2,8 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
-    path("", views.HomeView.as_view(), name="home"),
+    path("", views.ConciergeView.as_view(), name="home"),
+    path("discover/", views.HomeView.as_view(), name="discover"),
     path("shows/", views.ShowListView.as_view(), name="show-list"),
     path("guide/", views.semantic_guide, name="semantic-guide"),
     path("api/guide/", views.semantic_guide_api, name="semantic-guide-api"),

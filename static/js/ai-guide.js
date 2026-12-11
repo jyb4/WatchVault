@@ -1,6 +1,7 @@
 (() => {
-  const drawer = document.querySelector("[data-ai-guide-drawer]");
+  const drawer = document.querySelector("[data-ai-guide-drawer], [data-ai-guide-concierge]");
   if (!drawer) return;
+  const isConcierge = drawer.hasAttribute("data-ai-guide-concierge");
   const trigger = document.querySelector("[data-ai-guide-open]");
   const backdrop = document.querySelector("[data-ai-guide-backdrop]");
   const closeButton = drawer.querySelector("[data-ai-guide-close]");
@@ -37,6 +38,10 @@
     input.placeholder = "Ask WatchVault...";
   };
   const setOpen = (open) => {
+    if (isConcierge) {
+      input.focus();
+      return;
+    }
     drawer.classList.toggle("is-open", open);
     drawer.setAttribute("aria-hidden", String(!open));
     backdrop.hidden = !open;
@@ -133,10 +138,14 @@
     }
   };
 
-  trigger.addEventListener("click", () => setOpen(true));
-  closeButton.addEventListener("click", () => setOpen(false));
-  backdrop.addEventListener("click", () => setOpen(false));
-  document.addEventListener("keydown", (event) => { if (event.key === "Escape") setOpen(false); });
+  if (trigger) trigger.addEventListener("click", () => setOpen(true));
+  if (closeButton) closeButton.addEventListener("click", () => setOpen(false));
+  if (backdrop) backdrop.addEventListener("click", () => setOpen(false));
+  if (!isConcierge) document.addEventListener("keydown", (event) => { if (event.key === "Escape") setOpen(false); });
+  document.querySelector("[data-concierge-start]")?.addEventListener("click", () => {
+    input.focus();
+    log.querySelector("[data-ai-guide-vibe]")?.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();

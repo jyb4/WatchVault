@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
-from django.views.generic import DetailView, ListView
+from django.views.generic import DetailView, ListView, TemplateView
 from pgvector.django import CosineDistance
 from .models import SearchIndexEntry, Show, ShowEmbedding, TasteProfile, WatchlistItem
 from .forms import WatchVaultSignupForm
@@ -24,6 +24,17 @@ from .tvmaze import fetch_show, fetch_show_episodes, search_shows as search_tvma
 
 
 EPISODE_PAGE_SIZE = 25
+
+
+class ConciergeView(TemplateView):
+    """AI-first landing page for the reversible WatchVault V2 experiment."""
+
+    template_name = "catalog/concierge.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["is_concierge"] = True
+        return context
 
 QUERY_GENRE_SIGNALS = {
     "horror": {"horror"},
