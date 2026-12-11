@@ -70,7 +70,7 @@ class CatalogVisibilityTests(TestCase):
         self.assertEqual(response.json()["answer"].splitlines()[0], "- [1] Evidence One: a close match")
         self.assertIn('id="catalog-evidence-1"', response.json()["cards"])
         self.assertIn('id="catalog-evidence-2"', response.json()["cards"])
-        self.assertIn("Catalog record", response.json()["cards"])
+        self.assertIn("CATALOG EVIDENCE", response.json()["cards"])
         self.assertIn("stored catalog summary", response.json()["cards"])
         self.assertIn(reverse("v2-show-detail", args=[first.slug]), response.json()["cards"])
 
