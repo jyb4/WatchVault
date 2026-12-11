@@ -8,8 +8,8 @@
     <div class="studio-rail-rule"></div>
     <nav class="studio-nav" aria-label="Primary navigation">
       <a class="is-active" href="{% url 'home' %}"><span aria-hidden="true">✦</span> Concierge</a>
-      <a href="{% url 'discover' %}"><span aria-hidden="true">↗</span> Discover</a>
-      <a href="{% url 'watchlist' %}"><span aria-hidden="true">□</span> Watch Vault</a>
+      <button type="button" disabled aria-disabled="true" title="Coming in WatchVault V2"><span aria-hidden="true">↗</span> Discover <small>soon</small></button>
+      <button type="button" disabled aria-disabled="true" title="Coming in WatchVault V2"><span aria-hidden="true">□</span> Watch Vault <small>soon</small></button>
     </nav>
     {% if user.is_authenticated %}
       <section class="studio-quick-prompts" aria-label="Quick prompts">
