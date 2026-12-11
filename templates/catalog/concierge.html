@@ -2,55 +2,51 @@
 {% load static %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/concierge.css' %}">{% endblock %}
 {% block content %}
-<main class="studio-shell" data-concierge-theme="rosewood">
-  <aside class="studio-rail" aria-label="WatchVault navigation">
-    <a class="studio-brand" href="{% url 'home' %}" aria-label="WatchVault Concierge">Watch<span>Vault</span><small>CONCIERGE</small></a>
-    <div class="studio-rail-rule"></div>
-    <nav class="studio-nav" aria-label="Primary navigation">
-      <a class="is-active" href="{% url 'home' %}"><span aria-hidden="true">✦</span> Concierge</a>
-      <button type="button" disabled aria-disabled="true" title="Coming in WatchVault V2"><span aria-hidden="true">↗</span> Discover <small>soon</small></button>
-      <button type="button" disabled aria-disabled="true" title="Coming in WatchVault V2"><span aria-hidden="true">□</span> Watch Vault <small>soon</small></button>
-    </nav>
+<main class="concierge-app" data-concierge-theme="rosewood">
+  <aside class="concierge-rail" aria-label="WatchVault navigation">
+    <div class="rail-top">
+      <div class="rail-brand-row">
+        <a class="rail-brand" href="{% url 'home' %}" aria-label="WatchVault Concierge"><span class="rail-diamond" aria-hidden="true"></span><span>WatchVault</span><small>V2</small></a>
+        <span class="rail-stopwatch" title="WatchVault concierge"><i></i> 00:00s</span>
+      </div>
+      <nav class="rail-navigation" aria-label="Studio navigation">
+        <a class="is-active" href="{% url 'home' %}"><span aria-hidden="true">▣</span> Concierge <em>AI</em></a>
+        <button type="button" disabled aria-disabled="true" title="Coming in WatchVault V2"><span aria-hidden="true">⌘</span> Discover</button>
+        <button type="button" disabled aria-disabled="true" title="Coming in WatchVault V2"><span aria-hidden="true">□</span> Watch Vault</button>
+        <button type="button" disabled aria-disabled="true" title="Coming in WatchVault V2"><span aria-hidden="true">☷</span> Profile</button>
+      </nav>
+      {% if user.is_authenticated %}
+      <section class="rail-prompts" aria-label="Quick prompts">
+        <div><span>QUICK PROMPTS</span><small>1-Tap</small></div>
+        <button type="button" data-ai-guide-fill="Recommend a show for me">Find me a show.<b>→</b></button>
+        <button type="button" data-ai-guide-fill="Recommend something based on my watchlist">Pick from my Vault.<b>→</b></button>
+        <button type="button" data-ai-guide-fill="What should I watch that is new?">What’s new for me?<b>→</b></button>
+        <button type="button" data-ai-guide-fill="What should I continue watching?">What should I continue?<b>→</b></button>
+      </section>
+      {% endif %}
+    </div>
     {% if user.is_authenticated %}
-      <section class="studio-quick-prompts" aria-label="Quick prompts">
-        <p class="studio-label">QUICK PROMPTS <span>1-TAP</span></p>
-        <button type="button" data-ai-guide-fill="Recommend a show for me">Find me a show <b>→</b></button>
-        <button type="button" data-ai-guide-fill="Recommend something based on my watchlist">Pick from my Vault <b>→</b></button>
-        <button type="button" data-ai-guide-fill="What should I watch that is new?">What’s new for me? <b>→</b></button>
-        <button type="button" data-ai-guide-fill="What should I continue watching?">What should I continue? <b>→</b></button>
+    <div class="rail-bottom">
+      <section class="rail-taste" aria-label="Your taste profile"><p>SESSION TASTE</p><strong>{{ concierge_taste_label }}</strong><span>{{ concierge_taste_detail }}</span></section>
+      <section class="rail-themes" aria-label="Choose a color theme">
+        <button type="button" data-concierge-theme-button="rosewood"><i></i>Rosewood</button><button type="button" data-concierge-theme-button="sage-clay"><i></i>Sage Clay</button><button type="button" data-concierge-theme-button="noir-violet"><i></i>Noir Violet</button>
       </section>
-      <section class="studio-profile" aria-label="Your taste profile">
-        <p class="studio-label">SESSION TASTE</p>
-        <strong>{{ concierge_taste_label }}</strong>
-        <p>{{ concierge_taste_detail }}</p>
-      </section>
-      <section class="studio-themes" aria-label="Choose a color theme">
-        <button type="button" data-concierge-theme-button="rosewood"><i></i>Rosewood</button>
-        <button type="button" data-concierge-theme-button="sage-clay"><i></i>Sage Clay</button>
-        <button type="button" data-concierge-theme-button="noir-violet"><i></i>Noir Violet</button>
-      </section>
-      <form class="studio-logout" method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>
+      <form class="rail-logout" method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>
+    </div>
     {% endif %}
   </aside>
 
-  <section class="studio-stage">
-    <header class="studio-status"><span><i></i> WatchVault AI · catalog evidence</span>{% if user.is_authenticated %}<button type="button" data-ai-guide-reset>Reset session</button>{% endif %}</header>
-    <div class="studio-dialogue">
-      <section class="studio-intro">
-        <p class="studio-kicker">ONE-QUESTION TV CONCIERGE</p>
-        <h1>What are you in the mood to watch?</h1>
-        <p>Tell me your vibe, a show you loved, or the time you have. I’ll make a grounded recommendation and show the catalog evidence behind it.</p>
-      </section>
+  <section class="concierge-workspace" data-ai-guide-concierge aria-label="WatchVault Concierge chat">
+    <header class="workspace-status"><span><i></i> WatchVault AI · catalog evidence</span>{% if user.is_authenticated %}<button type="button" data-ai-guide-reset>Reset session</button>{% endif %}</header>
+    <div class="workspace-scroll">
+      <section class="workspace-hero"><p>ONE-QUESTION TV CONCIERGE</p><h1>What are you in the mood to watch?</h1><span>Tell me your vibe, available time, or mood — I’ll recommend a show and show the catalog evidence behind it.</span></section>
       {% if user.is_authenticated %}
-      <section class="studio-chat" data-ai-guide-concierge aria-label="WatchVault Concierge chat">
-        <div class="ask-vault-chat-log" data-ai-guide-log aria-live="polite">
-          <article class="ask-vault-message assistant"><p>I’m ready when you are. Tell me what you want to watch, or choose a mood above.</p></article>
-        </div>
-        <div class="studio-command-row" aria-label="Example questions"><span>Try:</span><button type="button" data-ai-guide-fill="Something tense and mysterious">Something tense and mysterious</button><button type="button" data-ai-guide-fill="A funny show I can finish quickly">A funny show I can finish quickly</button><button type="button" data-ai-guide-fill="Dark horror shows">Dark horror shows</button></div>
-        <form data-ai-guide-form action="{% url 'semantic-guide-api' %}" method="post">{% csrf_token %}<label class="sr-only" for="concierge-input">Ask WatchVault</label><div class="ask-vault-composer"><input id="concierge-input" name="q" type="text" maxlength="300" placeholder="Describe what you want to watch..." required><button type="submit" aria-label="Send message">↑</button></div><small>Press Enter to send.</small></form>
-        <p class="ask-vault-privacy">Recommendations are based on WatchVault catalog records. Please leave out personal information.</p>
+      <div class="ask-vault-chat-log" data-ai-guide-log aria-live="polite"><article class="ask-vault-message assistant"><p>I’m ready when you are. Tell me what you want to watch.</p></article></div>
+      <section class="workspace-composer">
+        <div class="workspace-examples"><span>Try:</span><button type="button" data-ai-guide-fill="Something tense and mysterious">Something tense and mysterious</button><button type="button" data-ai-guide-fill="A funny show I can finish quickly">A funny show I can finish quickly</button><button type="button" data-ai-guide-fill="Dark horror shows">Dark horror shows</button></div>
+        <form data-ai-guide-form action="{% url 'semantic-guide-api' %}" method="post">{% csrf_token %}<label class="sr-only" for="concierge-input">Ask WatchVault</label><div class="ask-vault-composer"><input id="concierge-input" name="q" type="text" maxlength="300" placeholder="Ask for a mood, set tonight’s vibe, or update your WatchVault…" required><button type="submit" aria-label="Send message">↑</button></div><small>Press Enter to send.</small></form>
       </section>
-      {% else %}<section class="studio-signin"><p>Sign in to begin a private, evidence-backed conversation about what to watch.</p><a class="button primary" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in to ask WatchVault</a><a href="{% url 'signup' %}">Create a free account</a></section>{% endif %}
+      {% else %}<section class="workspace-signin"><p>Sign in to start a private, evidence-backed conversation about what to watch.</p><a class="button primary" href="{% url 'login' %}?next={{ request.path|urlencode }}">Sign in to ask WatchVault</a><a href="{% url 'signup' %}">Create a free account</a></section>{% endif %}
     </div>
   </section>
 </main>
