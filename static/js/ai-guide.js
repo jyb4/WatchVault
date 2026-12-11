@@ -127,6 +127,7 @@
         });
         pending.append(sources);
         document.dispatchEvent(new CustomEvent("image-fallback:content-added", { detail: sources }));
+        document.dispatchEvent(new CustomEvent("watchlist:content-added", { detail: sources }));
       }
     } catch (error) {
       pending.classList.remove("is-loading");

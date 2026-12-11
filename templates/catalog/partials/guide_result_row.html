@@ -1,12 +1,4 @@
-<a id="catalog-evidence-{{ evidence_number }}" class="ask-vault-result" href="{% url 'v2-show-detail' show.slug %}">
-  <span class="ask-vault-result-art">
-    {% if show.poster_url %}<img data-poster-image src="{{ show.card_poster_url|default:show.poster_url }}" alt="Poster for {{ show.title }}">{% endif %}
-    <span class="poster-fallback ask-vault-result-fallback{% if show.poster_url %} is-hidden{% endif %}" data-poster-fallback aria-label="No poster artwork"><strong>{{ show.title|slice:":1" }}</strong></span>
-  </span>
-  <span class="ask-vault-result-copy">
-    <b><span class="ask-vault-evidence-number">[{{ evidence_number }}]</span> {{ show.title }}</b>
-    <small>{% for genre in show.genres.all|slice:":3" %}{{ genre.name }}{% if not forloop.last %} · {% endif %}{% empty %}TV series{% endfor %}</small>
-    <em>★ {% if show.external_rating %}{{ show.external_rating }}{% else %}Not rated{% endif %}</em>
-    {% if show.synopsis %}<span class="ask-vault-evidence"><span>Catalog record</span><q>{{ show.synopsis|striptags|truncatechars:145 }}</q></span>{% endif %}
-  </span>
-</a>
+<article id="catalog-evidence-{{ evidence_number }}" class="ask-vault-result dossier-result">
+  <div class="dossier-mark"><span>DOSSIER</span><strong>{{ show.title|slice:":1" }}</strong><small>★ {% if show.external_rating %}{{ show.external_rating }}{% else %}—{% endif %}</small></div>
+  <div class="dossier-copy"><p>{% if show.premiered_on %}{{ show.premiered_on|date:"Y" }} · {% endif %}{% if show.network %}{{ show.network }} · {% endif %}{% for genre in show.genres.all|slice:":3" %}{{ genre.name }}{% if not forloop.last %} / {% endif %}{% empty %}TV series{% endfor %}</p><h3>{{ show.title }}</h3><div class="dossier-summary">{{ show.synopsis|striptags|default:"A WatchVault catalog record for this TV series."|truncatechars:260 }}</div><div class="dossier-evidence"><b>CATALOG EVIDENCE</b><span>{% if show.synopsis %}{{ show.synopsis|striptags|truncatechars:150 }}{% else %}This recommendation is based on the stored WatchVault catalog record.{% endif %}</span></div><div class="dossier-actions"><a href="{% url 'v2-show-detail' show.slug %}">View profile</a>{% if user.is_authenticated %}<form method="post" action="{% url 'watchlist-add' show.slug %}" data-watchlist-action="add">{% csrf_token %}<button type="submit">+ Watch Vault</button></form>{% endif %}</div></div>
+</article>

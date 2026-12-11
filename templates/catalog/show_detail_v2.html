@@ -6,7 +6,7 @@
 <main class="v2-detail-app concierge-app" data-concierge-theme="rosewood">
   <aside class="concierge-rail v2-detail-rail" aria-label="WatchVault navigation">
     <div class="rail-top"><div class="rail-brand-row"><a class="rail-brand" href="{% url 'home' %}"><span class="rail-diamond" aria-hidden="true"></span><span>WatchVault</span><small>V2</small></a></div>
-      <nav class="rail-navigation"><a class="is-active" href="{% url 'home' %}"><span aria-hidden="true">←</span> Back to Concierge</a><button type="button" disabled aria-disabled="true"><span aria-hidden="true">□</span> Watch Vault</button></nav>
+      <nav class="rail-navigation"><a class="is-active" href="{% url 'home' %}"><span aria-hidden="true">←</span> Back to Concierge</a>{% if user.is_authenticated %}<a href="{% url 'v2-watchlist' %}"><span aria-hidden="true">□</span> Watch Vault</a>{% endif %}</nav>
     </div>
   </aside>
   <section class="v2-detail-workspace">

@@ -86,6 +86,16 @@ class CatalogVisibilityTests(TestCase):
         self.assertContains(response, "V2 Evidence")
         self.assertContains(response, "Back to Concierge")
 
+    def test_v2_watchlist_uses_the_concierge_shell(self):
+        user = get_user_model().objects.create_user(username="vault-member", password="test-password")
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("v2-watchlist"))
+
+        self.assertContains(response, "vault-member’s saved shows")
+        self.assertContains(response, "Your Vault is empty.")
+        self.assertContains(response, "Ask WatchVault")
+
     @patch("catalog.views._guide_response_for")
     def test_chat_vibe_and_favorite_save_a_taste_profile(self, guide_response):
         user = get_user_model().objects.create_user(username="taste-member", password="test-password")

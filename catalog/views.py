@@ -758,6 +758,21 @@ class WatchlistView(LoginRequiredMixin, ListView):
         return context
 
 
+class V2WatchlistView(WatchlistView):
+    template_name = "catalog/watchlist_v2.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["is_concierge"] = True
+        items = context["items"]
+        context["watching_items"] = [item for item in items if item.status == WatchlistItem.Status.WATCHING]
+        context["status_groups"] = [
+            (value, label, [item for item in items if item.status == value])
+            for value, label in WatchlistItem.Status.choices
+        ]
+        return context
+
+
 @login_required
 @require_POST
 def add_to_watchlist(request, slug):

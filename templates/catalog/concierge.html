@@ -12,7 +12,7 @@
       <nav class="rail-navigation" aria-label="Studio navigation">
         <a class="is-active" href="{% url 'home' %}"><span aria-hidden="true">▣</span> Concierge <em>AI</em></a>
         <button type="button" disabled aria-disabled="true" title="Coming in WatchVault V2"><span aria-hidden="true">⌘</span> Discover</button>
-        <button type="button" disabled aria-disabled="true" title="Coming in WatchVault V2"><span aria-hidden="true">□</span> Watch Vault</button>
+        {% if user.is_authenticated %}<a href="{% url 'v2-watchlist' %}"><span aria-hidden="true">□</span> Watch Vault</a>{% else %}<a href="{% url 'login' %}?next={% url 'v2-watchlist' %}"><span aria-hidden="true">□</span> Watch Vault</a>{% endif %}
         <button type="button" disabled aria-disabled="true" title="Coming in WatchVault V2"><span aria-hidden="true">☷</span> Profile</button>
       </nav>
       {% if user.is_authenticated %}
