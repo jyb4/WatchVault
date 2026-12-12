@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.cache import cache
 import re
+import hashlib
 from difflib import SequenceMatcher
 from datetime import timedelta
 
@@ -19,7 +20,7 @@ from django.views.generic import DetailView, ListView, TemplateView
 from pgvector.django import CosineDistance
 from .models import SearchIndexEntry, Show, ShowEmbedding, TasteProfile, WatchlistItem
 from .forms import WatchVaultSignupForm
-from .rag import EmbeddingError, create_embedding, create_guide_answer
+from .rag import EmbeddingError, create_embedding, create_guide_answer, interpret_discovery_query
 from .tvmaze import fetch_show, fetch_show_episodes, search_shows as search_tvmaze_shows, upsert_show
 
 
@@ -111,7 +112,33 @@ def _requested_guide_genres(query):
     )) if any(signal in normalized_query for signal in QUERY_GENRE_SIGNALS) else set()
 
 
-def _hybrid_guide_score(match, query):
+def _cached_query_intent(query):
+    """Interpret new free-form requests once, then reuse the safe cached result."""
+    key = f"guide-intent:v1:{hashlib.sha256(query.casefold().encode()).hexdigest()}"
+    cached = cache.get(key)
+    if cached:
+        return cached
+    try:
+        intent = interpret_discovery_query(query)
+    except EmbeddingError:
+        intent = {"expanded_query": query, "include_terms": [], "exclude_terms": []}
+    cache.set(key, intent, timeout=86_400)
+    return intent
+
+
+def _viewer_taste_genres(user):
+    items = WatchlistItem.objects.filter(
+        user=user,
+        status__in=[WatchlistItem.Status.WATCHING, WatchlistItem.Status.COMPLETED],
+    ).select_related("show").prefetch_related("show__genres")
+    return {
+        genre.name.casefold()
+        for item in items
+        for genre in item.show.genres.all()
+    }
+
+
+def _hybrid_guide_score(match, query, intent=None, taste_genres=None):
     """Combine semantic similarity with explicit genre and mood evidence."""
     normalized_query = query.casefold()
     requested_genres = _requested_guide_genres(query)
@@ -123,7 +150,21 @@ def _hybrid_guide_score(match, query):
         words for signal, words in MOOD_SIGNALS.items() if signal in normalized_query
     )) if any(signal in normalized_query for signal in MOOD_SIGNALS) else set()
     mood_score = 0.1 if any(word in show_text for word in mood_words) else 0
-    return semantic_score + genre_score + mood_score
+    discovery_tags = match.show.discovery_tags if isinstance(match.show.discovery_tags, dict) else {}
+    tag_text = " ".join(
+        str(tag) for group in (discovery_tags.get("topics", []), discovery_tags.get("tones", []))
+        for tag in group
+    ).casefold()
+    include_terms = (intent or {}).get("include_terms", [])
+    exclude_terms = (intent or {}).get("exclude_terms", [])
+    direct_match_score = min(.18, .04 * sum(
+        term.casefold() in f"{show_text} {tag_text}" for term in include_terms if len(term) > 2
+    ))
+    exclusion_penalty = min(.24, .06 * sum(
+        term.casefold() in f"{show_text} {tag_text}" for term in exclude_terms if len(term) > 2
+    ))
+    taste_score = .07 if taste_genres and genres.intersection(taste_genres) else 0
+    return semantic_score + genre_score + mood_score + direct_match_score + taste_score - exclusion_penalty
 
 
 def _grounded_guide_fallback(query, match):
@@ -176,6 +217,7 @@ def _guide_response_for(user, query, context_query="", shown_ids=None, preferenc
     search_query = query
     mode = "new"
     shown_ids = shown_ids or []
+    intent = {"expanded_query": query, "include_terms": [], "exclude_terms": []}
     if query:
         if len(query) < 3:
             error = "Use at least three characters so WatchVault can understand the request."
@@ -189,6 +231,9 @@ def _guide_response_for(user, query, context_query="", shown_ids=None, preferenc
         else:
             try:
                 search_query, mode = _guide_search_plan(query, context_query)
+                if mode == "new":
+                    intent = _cached_query_intent(search_query)
+                    search_query = intent["expanded_query"] or search_query
                 if preference_context and mode == "new":
                     search_query = f"{search_query}. Viewer taste: {preference_context}"
                 query_embedding = create_embedding(search_query)
@@ -210,14 +255,32 @@ def _guide_response_for(user, query, context_query="", shown_ids=None, preferenc
                     embedding_queryset = embedding_queryset.filter(genre_filter).distinct()
                 if mode != "new" and shown_ids:
                     embedding_queryset = embedding_queryset.exclude(show_id__in=shown_ids)
+                elif not scope:
+                    embedding_queryset = embedding_queryset.exclude(
+                        show__watchlistitem__user=user,
+                        show__watchlistitem__status__in=[WatchlistItem.Status.COMPLETED, WatchlistItem.Status.DROPPED],
+                    )
                 candidates = list(embedding_queryset.select_related(
                     "show"
                 ).prefetch_related("show__genres").annotate(
                     distance=CosineDistance("embedding", query_embedding),
                 ).order_by("distance")[:40])
+                if intent["include_terms"]:
+                    tag_filter = Q()
+                    for term in intent["include_terms"]:
+                        tag_filter |= Q(show__discovery_tags__icontains=term)
+                    tag_matches = embedding_queryset.filter(tag_filter).select_related("show").prefetch_related(
+                        "show__genres"
+                    ).annotate(distance=CosineDistance("embedding", query_embedding)).order_by("distance")[:40]
+                    candidates_by_show = {candidate.show_id: candidate for candidate in candidates}
+                    candidates_by_show.update({candidate.show_id: candidate for candidate in tag_matches})
+                    candidates = list(candidates_by_show.values())
+                taste_genres = _viewer_taste_genres(user)
                 ranked_matches = sorted(
                     candidates,
-                    key=lambda match: _hybrid_guide_score(match, search_query),
+                    key=lambda match: _hybrid_guide_score(
+                        match, search_query, intent, taste_genres
+                    ),
                     reverse=True,
                 )
                 # The concierge makes one confident decision rather than asking

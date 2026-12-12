@@ -38,12 +38,17 @@ def show_document(show):
     genres = ", ".join(show.genres.values_list("name", flat=True)) or "Unspecified"
     year = show.premiered_on.year if show.premiered_on else "Unknown"
     rating = show.external_rating if show.external_rating is not None else "Unrated"
+    discovery_tags = show.discovery_tags if isinstance(show.discovery_tags, dict) else {}
+    topics = ", ".join(discovery_tags.get("topics", [])[:8]) or "Unspecified"
+    tones = ", ".join(discovery_tags.get("tones", [])[:6]) or "Unspecified"
     return "\n".join((
         f"Title: {show.title}",
         f"Genres: {genres}",
         f"Network: {show.network or 'Unknown'}",
         f"Premiere year: {year}",
         f"Rating: {rating}",
+        f"Discovery topics: {topics}",
+        f"Tone: {tones}",
         f"Synopsis: {show.synopsis or 'No synopsis is available.'}",
     ))
 
@@ -83,6 +88,111 @@ def create_embedding(document):
     return embedding
 
 
+def _response_text(body, operation, timeout=25):
+    """Call the Responses API and return text without storing user input."""
+    request = Request(
+        "https://api.openai.com/v1/responses",
+        data=json.dumps(body).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {settings.OPENAI_API_KEY}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            payload = json.load(response)
+    except HTTPError as error:
+        _log_openai_http_error(operation, error)
+        raise EmbeddingError(f"WatchVault could not complete {operation} right now.") from error
+    except (URLError, TimeoutError, json.JSONDecodeError) as error:
+        raise EmbeddingError("Could not reach WatchVault's AI guide. Please try again.") from error
+    answer = (payload.get("output_text") or "").strip()
+    if not answer:
+        for item in payload.get("output", []):
+            for content in item.get("content", []):
+                if content.get("type") == "output_text" and content.get("text"):
+                    answer = content["text"].strip()
+                    break
+            if answer:
+                break
+    if not answer:
+        raise EmbeddingError("WatchVault did not receive an AI response.")
+    return answer
+
+
+def _json_object(text):
+    """Accept only a small JSON object from the model; never trust arbitrary output."""
+    text = text.strip()
+    if text.startswith("```"):
+        text = text.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
+    try:
+        value = json.loads(text)
+    except json.JSONDecodeError:
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def _string_list(value, limit):
+    if not isinstance(value, list):
+        return []
+    return [str(item).strip()[:80] for item in value if str(item).strip()][:limit]
+
+
+def interpret_discovery_query(query):
+    """Turn free-form viewer language into safe retrieval hints for any topic."""
+    if not settings.OPENAI_API_KEY:
+        return {"expanded_query": query, "include_terms": [], "exclude_terms": []}
+    answer = _response_text({
+        "model": settings.OPENAI_GUIDE_MODEL,
+        "store": False,
+        "max_output_tokens": 260,
+        "instructions": (
+            "You expand a TV discovery request for semantic retrieval. Return JSON only with the keys "
+            "expanded_query, include_terms, exclude_terms. expanded_query should preserve the user's intent "
+            "in searchable plain language. include_terms and exclude_terms are short concepts, genres, tones, "
+            "tropes, pacing, or runtime preferences. Correct obvious spelling variants, but do not invent "
+            "shows, facts, actors, platforms, or user preferences. Each list may have at most 8 items."
+        ),
+        "input": f"Viewer request: {query[:300]}",
+    }, "query understanding")
+    parsed = _json_object(answer)
+    return {
+        "expanded_query": str(parsed.get("expanded_query") or query).strip()[:500],
+        "include_terms": _string_list(parsed.get("include_terms"), 8),
+        "exclude_terms": _string_list(parsed.get("exclude_terms"), 8),
+    }
+
+
+def create_discovery_tags(show):
+    """Derive compact, evidence-bound search tags for one already stored show."""
+    if not settings.OPENAI_API_KEY:
+        raise EmbeddingError("The OpenAI API key is not configured.")
+    genres = ", ".join(show.genres.values_list("name", flat=True)) or "Unspecified"
+    answer = _response_text({
+        "model": settings.OPENAI_GUIDE_MODEL,
+        "store": False,
+        "max_output_tokens": 260,
+        "instructions": (
+            "You enrich one existing TV catalog record for search. Return JSON only with topics and tones, "
+            "each an array of up to 8 short tags. Use only facts supported by the provided title, genres, "
+            "and synopsis. Include meaningful tropes or concepts when supported, such as time travel, "
+            "time loop, another world, character growth, workplace comedy, political intrigue, or mystery. "
+            "Do not invent plot facts, actors, content warnings, or availability."
+        ),
+        "input": "\n".join((
+            f"Title: {show.title}",
+            f"Genres: {genres}",
+            f"Synopsis: {show.synopsis or 'No synopsis is available.'}",
+        )),
+    }, "catalog enrichment")
+    parsed = _json_object(answer)
+    return {
+        "topics": _string_list(parsed.get("topics"), 8),
+        "tones": _string_list(parsed.get("tones"), 8),
+    }
+
+
 def create_guide_answer(query, matches):
     """Write a brief answer grounded solely in vector-retrieved catalog records."""
     if not settings.OPENAI_API_KEY:
@@ -107,32 +217,4 @@ def create_guide_answer(query, matches):
         ),
         "input": f"User request: {query}\n\nCatalog records:\n{catalog_context}",
     }).encode("utf-8")
-    request = Request(
-        "https://api.openai.com/v1/responses",
-        data=body,
-        headers={
-            "Authorization": f"Bearer {settings.OPENAI_API_KEY}",
-            "Content-Type": "application/json",
-        },
-        method="POST",
-    )
-    try:
-        with urlopen(request, timeout=25) as response:
-            payload = json.load(response)
-    except HTTPError as error:
-        _log_openai_http_error("recommendation writer", error)
-        raise EmbeddingError("WatchVault could not write a recommendation right now. Please try again.") from error
-    except (URLError, TimeoutError, json.JSONDecodeError) as error:
-        raise EmbeddingError("Could not reach WatchVault's AI guide. Please try again.") from error
-    answer = (payload.get("output_text") or "").strip()
-    if not answer:
-        for item in payload.get("output", []):
-            for content in item.get("content", []):
-                if content.get("type") == "output_text" and content.get("text"):
-                    answer = content["text"].strip()
-                    break
-            if answer:
-                break
-    if not answer:
-        raise EmbeddingError("WatchVault did not receive a recommendation. Please try again.")
-    return answer
+    return _response_text(json.loads(body), "recommendation writer")

@@ -127,6 +127,17 @@ class CatalogVisibilityTests(TestCase):
         response = self.client.get(reverse("show-list"))
         self.assertContains(response, "Published Show")
 
+    def test_embedding_document_includes_catalog_discovery_tags(self):
+        show = Show.objects.create(
+            title="Tagged Discovery", slug="tagged-discovery", status=Show.Status.PUBLISHED,
+            discovery_tags={"topics": ["time travel", "time loop"], "tones": ["mysterious"]},
+        )
+
+        document = show_document(show)
+
+        self.assertIn("Discovery topics: time travel, time loop", document)
+        self.assertIn("Tone: mysterious", document)
+
     @patch("catalog.views.search_tvmaze_shows", return_value=[])
     def test_catalog_search_matches_a_genre(self, _tvmaze_search):
         genre = Genre.objects.create(name="Science-Fiction", slug="science-fiction")

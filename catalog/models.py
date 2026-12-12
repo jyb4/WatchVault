@@ -45,6 +45,16 @@ class Show(models.Model):
         db_index=True,
         help_text="Most recent episode air date seen in the TVmaze schedule.",
     )
+    discovery_tags = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="AI-derived, catalog-grounded topics and tone signals for discovery.",
+    )
+    discovery_tagged_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When WatchVault last enriched this show for semantic discovery.",
+    )
     status = models.CharField(max_length=12, choices=Status, default=Status.DRAFT)
     featured_on_home = models.BooleanField(
         default=False,
