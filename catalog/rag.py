@@ -2,14 +2,35 @@
 
 import hashlib
 import json
+import logging
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from django.conf import settings
 
 
+logger = logging.getLogger(__name__)
+
+
 class EmbeddingError(RuntimeError):
     """A safe, user-facing failure while creating an embedding."""
+
+
+def _log_openai_http_error(operation, error):
+    """Log only provider diagnostics—never keys, prompts, or catalog text."""
+    error_type = "unknown"
+    error_code = "unknown"
+    try:
+        payload = json.load(error)
+        detail = payload.get("error", {})
+        error_type = str(detail.get("type", "unknown"))[:80]
+        error_code = str(detail.get("code", "unknown"))[:80]
+    except (ValueError, TypeError, AttributeError):
+        pass
+    logger.warning(
+        "OpenAI %s request failed (status=%s, type=%s, code=%s)",
+        operation, error.code, error_type, error_code,
+    )
 
 
 def show_document(show):
@@ -49,6 +70,7 @@ def create_embedding(document):
         with urlopen(request, timeout=20) as response:
             payload = json.load(response)
     except HTTPError as error:
+        _log_openai_http_error("embedding", error)
         raise EmbeddingError("OpenAI could not create an embedding right now.") from error
     except (URLError, TimeoutError, json.JSONDecodeError) as error:
         raise EmbeddingError("Could not reach OpenAI. Please try again.") from error
@@ -99,6 +121,7 @@ def create_guide_answer(query, matches):
         with urlopen(request, timeout=25) as response:
             payload = json.load(response)
     except HTTPError as error:
+        _log_openai_http_error("recommendation writer", error)
         raise EmbeddingError("WatchVault could not write a recommendation right now. Please try again.") from error
     except (URLError, TimeoutError, json.JSONDecodeError) as error:
         raise EmbeddingError("Could not reach WatchVault's AI guide. Please try again.") from error
