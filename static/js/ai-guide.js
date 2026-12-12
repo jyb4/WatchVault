@@ -400,6 +400,44 @@
         const text = document.createElement("p"); const clean = lines[0] || String(answer || ""); const divider = clean.indexOf(":"); if (divider > 0) { const title = document.createElement("strong"); title.textContent = clean.slice(0, divider); text.append(title, document.createTextNode(clean.slice(divider))); } else text.textContent = clean; target.append(text);
       }
     };
+    const bindRecommendationActions = (container) => {
+      container.querySelectorAll("[data-concierge-accept]").forEach((form) => {
+        if (form.dataset.bound) return;
+        form.dataset.bound = "true";
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const button = form.querySelector("button");
+          if (!button || button.disabled) return;
+          const originalLabel = button.textContent;
+          button.disabled = true;
+          button.textContent = "Adding…";
+          try {
+            const response = await fetch(form.action, {
+              method: "POST",
+              body: new FormData(form),
+              credentials: "same-origin",
+              headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" },
+            });
+            const data = await response.json().catch(() => null);
+            if (!response.ok || !data) throw new Error("Could not add this show to your WatchVault.");
+            button.textContent = "✓ Watching";
+            form.closest("[data-concierge-recommendation]")?.classList.add("is-accepted");
+          } catch (error) {
+            button.disabled = false;
+            button.textContent = originalLabel;
+          }
+        });
+      });
+      container.querySelectorAll("[data-concierge-skip]").forEach((button) => {
+        if (button.dataset.bound) return;
+        button.dataset.bound = "true";
+        button.addEventListener("click", () => {
+          if (isGenerating) return;
+          button.closest("[data-concierge-recommendation]")?.classList.add("is-skipped");
+          send({ query: "Not the vibe", displayQuery: "Not the vibe", scope: activeScope });
+        });
+      });
+    };
     const reset = () => { stream.replaceChildren(); stream.classList.add("hidden"); hero.classList.remove("hidden"); scrollButton.classList.add("hidden"); scrollButton.classList.remove("flex"); activeTopic = ""; activeScope = ""; shownShowIds = []; responseNumber = 0; lastSender = null; followNewest = true; setStatus(); form.reset(); input.focus(); };
     const send = async ({ query, displayQuery = query, scope = activeScope }) => {
       if (!query || isGenerating) return;
@@ -418,7 +456,7 @@
         activeTopic = data.topic_query || query; activeScope = scope; shownShowIds = data.mode === "new" ? (data.show_ids || []) : [...new Set([...shownShowIds, ...(data.show_ids || [])])];
         row.querySelector(".typing-bubble")?.remove(); const delivered = row.querySelector(".assistant-delivery"); const answer = row.querySelector(".assistant-answer"); delivered.classList.remove("hidden");
         const prefix = `catalog-evidence-${++responseNumber}-`; appendAnswer(answer, data.answer, prefix);
-        if (data.cards) { const extra = row.querySelector(".assistant-extra"); const sources = document.createElement("section"); sources.className = "ask-vault-sources"; sources.innerHTML = '<div class="ask-vault-cards"></div>'; sources.querySelector(".ask-vault-cards").innerHTML = data.cards; sources.querySelectorAll("[id^='catalog-evidence-']").forEach((card) => { card.id = `${prefix}${card.id.replace("catalog-evidence-", "")}`; }); extra.append(sources); extra.classList.remove("hidden"); document.dispatchEvent(new CustomEvent("image-fallback:content-added", { detail: sources })); document.dispatchEvent(new CustomEvent("watchlist:content-added", { detail: sources })); }
+        if (data.cards) { const extra = row.querySelector(".assistant-extra"); const sources = document.createElement("section"); sources.className = "ask-vault-sources"; sources.innerHTML = '<div class="ask-vault-cards"></div>'; sources.querySelector(".ask-vault-cards").innerHTML = data.cards; sources.querySelectorAll("[id^='catalog-evidence-']").forEach((card) => { card.id = `${prefix}${card.id.replace("catalog-evidence-", "")}`; }); extra.append(sources); extra.classList.remove("hidden"); bindRecommendationActions(sources); document.dispatchEvent(new CustomEvent("image-fallback:content-added", { detail: sources })); }
       } catch (error) {
         row.querySelector(".typing-bubble")?.remove(); const delivered = row.querySelector(".assistant-delivery"); delivered.classList.remove("hidden"); const answer = row.querySelector(".assistant-answer"); answer.textContent = error.message || "WatchVault could not answer that right now.";
       } finally { isGenerating = false; form.querySelector("button[type='submit']").disabled = false; setStatus(); input.focus(); scrollToBottom(); updateScrollButton(); }

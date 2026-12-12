@@ -371,6 +371,8 @@ def semantic_guide_api(request):
                 "show": match.show,
                 "evidence_number": index,
                 "recommendation": answer,
+                "match_percent": max(1, min(99, round((1 - float(match.distance)) * 100))),
+                "telemetry": _guide_card_telemetry(match.show),
             },
             request=request,
         )
@@ -386,6 +388,16 @@ def semantic_guide_api(request):
         "taste_saved": bool(save_taste and selected_vibe),
         "favorite_found": bool(favorite_show),
     })
+
+
+def _guide_card_telemetry(show):
+    """Use cached TVmaze episode data only; never delay a chat response for display telemetry."""
+    episodes = cache.get(f"tvmaze-show-episodes:{show.source_id}") if show.source_id else None
+    runtimes = [entry.get("runtime") for entry in (episodes or []) if entry.get("runtime")]
+    return {
+        "episode_count": len(episodes) if episodes else None,
+        "runtime": runtimes[0] if runtimes else None,
+    }
 
 
 def _search_result(show):
@@ -868,6 +880,23 @@ class V2WatchlistView(WatchlistView):
             for value, label in WatchlistItem.Status.choices
         ]
         return context
+
+
+@login_required
+@require_POST
+def accept_recommendation(request, slug):
+    """Turn a concierge recommendation into an in-progress show in one action."""
+    show = get_object_or_404(Show, slug=slug, status=Show.Status.PUBLISHED)
+    item, _created = WatchlistItem.objects.get_or_create(user=request.user, show=show)
+    item.status = WatchlistItem.Status.WATCHING
+    item.last_updated_at = timezone.now()
+    item.save(update_fields=["status", "last_updated_at"])
+    return JsonResponse({
+        "action": "accepted",
+        "show_slug": show.slug,
+        "status": item.status,
+        "status_display": item.get_status_display(),
+    })
 
 
 @login_required

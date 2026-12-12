@@ -1,15 +1,19 @@
-<article id="catalog-evidence-{{ evidence_number }}" class="ask-vault-result concierge-dossier">
-  <a class="concierge-dossier-art" href="{% url 'v2-show-detail' show.slug %}" aria-label="Open {{ show.title }} profile">
-    {% if show.poster_url %}<img data-poster-image src="{{ show.poster_url }}" alt="Poster for {{ show.title }}" loading="lazy">{% endif %}
-    <span class="concierge-dossier-fallback{% if show.poster_url %} is-hidden{% endif %}" data-poster-fallback>{{ show.title|slice:":1" }}</span>
-    <span class="concierge-dossier-score">★ {% if show.external_rating %}{{ show.external_rating }}{% else %}—{% endif %}</span>
-  </a>
-  <div class="concierge-dossier-copy">
-    <p class="concierge-dossier-kicker">WATCHVAULT PICK</p>
-    <p class="concierge-dossier-meta">{% if show.premiered_on %}{{ show.premiered_on|date:"Y" }} · {% endif %}{% if show.network %}{{ show.network }} · {% endif %}{% for genre in show.genres.all|slice:":3" %}{{ genre.name }}{% if not forloop.last %} / {% endif %}{% empty %}TV series{% endfor %}</p>
-    <h3>{{ show.title }}</h3>
-    <section class="concierge-dossier-fit"><b>WHY THIS FITS</b><p>{{ recommendation|striptags|default:"A strong match from the WatchVault catalog."|truncatechars:170 }}</p></section>
-    <section class="concierge-dossier-evidence"><b>CATALOG EVIDENCE</b><q>{% if show.synopsis %}{{ show.synopsis|striptags|truncatechars:140 }}{% else %}This recommendation is based on the stored WatchVault catalog record.{% endif %}</q></section>
-    <div class="concierge-dossier-actions"><a href="{% url 'v2-show-detail' show.slug %}">View profile</a>{% if user.is_authenticated %}<form method="post" action="{% url 'watchlist-add' show.slug %}" data-watchlist-action="add">{% csrf_token %}<input type="hidden" name="next" value="{% url 'v2-show-detail' show.slug %}"><button type="submit">+ Watch Vault</button></form>{% endif %}</div>
+<article id="catalog-evidence-{{ evidence_number }}" class="ask-vault-result concierge-dossier" data-concierge-recommendation>
+  <header class="concierge-ledger">
+    <div class="concierge-ledger-left"><span class="concierge-ledger-dot" aria-hidden="true"></span><strong>{{ match_percent }}% Match</strong><span>★ {% if show.external_rating %}{{ show.external_rating }}{% else %}—{% endif %}</span>{% if show.network %}<span>{{ show.network }}</span>{% endif %}</div>
+    <div class="concierge-ledger-right">{% if show.premiered_on %}{{ show.premiered_on|date:"Y" }}{% endif %}{% if telemetry.episode_count %} · {{ telemetry.episode_count }} eps{% endif %}{% if telemetry.runtime %} · {{ telemetry.runtime }}m{% endif %}</div>
+  </header>
+  <div class="concierge-dossier-body">
+    <a class="concierge-dossier-art group" href="{% url 'v2-show-detail' show.slug %}" aria-label="Open {{ show.title }} profile">
+      {% if show.poster_url %}<img data-poster-image src="{{ show.poster_url }}" alt="Poster for {{ show.title }}" loading="lazy">{% endif %}
+      <span class="concierge-dossier-fallback{% if show.poster_url %} is-hidden{% endif %}" data-poster-fallback>{{ show.title|slice:":1" }}</span>
+    </a>
+    <div class="concierge-dossier-copy">
+      <h3><a href="{% url 'v2-show-detail' show.slug %}">{{ show.title }}</a></h3>
+      <p class="concierge-dossier-genres">{% for genre in show.genres.all|slice:":3" %}<span>{{ genre.name }}</span>{% empty %}<span>TV series</span>{% endfor %}</p>
+      <p class="concierge-dossier-summary">{{ show.synopsis|striptags|default:"A WatchVault catalog record for this TV series."|truncatechars:190 }}</p>
+      <section class="concierge-dossier-fit"><b>WHY THIS FITS TONIGHT</b><p>{{ recommendation|striptags|default:"A strong match from the WatchVault catalog."|truncatechars:170 }}</p></section>
+    </div>
   </div>
+  <footer class="concierge-dossier-actions">{% if user.is_authenticated %}<form method="post" action="{% url 'v2-recommendation-accept' show.slug %}" data-concierge-accept>{% csrf_token %}<button type="submit">Accept &amp; Watch</button></form>{% endif %}<button type="button" class="concierge-skip" data-concierge-skip>Not the vibe →</button></footer>
 </article>
