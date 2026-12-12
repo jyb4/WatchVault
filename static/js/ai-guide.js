@@ -8,6 +8,11 @@
   const form = drawer.querySelector("[data-ai-guide-form]");
   const input = drawer.querySelector("input[name='q']");
   const log = drawer.querySelector("[data-ai-guide-log]");
+  if (!form || !input || !log) return;
+  const scrollArea = drawer.querySelector("[data-chat-scroll]") || log;
+  const hero = drawer.querySelector("#concierge-hero");
+  const status = drawer.querySelector("[data-chat-status]");
+  const scrollBottomButton = drawer.querySelector("[data-chat-scroll-bottom]");
   const welcome = log.innerHTML;
   let activeTopic = "";
   let activeScope = "";
@@ -17,14 +22,63 @@
   let awaitingFavorite = false;
 
   const vibeLabels = { funny: "Funny", dark: "Dark", mysterious: "Mysterious", action: "Action-packed", emotional: "Emotional", scary: "Scary" };
-  const scrollToNewest = () => { log.scrollTop = log.scrollHeight; };
+  const setStatus = (text = "Online") => {
+    if (!status) return;
+    status.textContent = text;
+    status.closest(".chat-contact")?.classList.toggle("is-typing", text === "typing...");
+  };
+  const refreshMessageGroups = () => {
+    const messages = [...log.querySelectorAll("[data-sender]")];
+    messages.forEach((message, index) => {
+      const previous = messages[index - 1];
+      const next = messages[index + 1];
+      const samePrevious = previous?.dataset.sender === message.dataset.sender;
+      const sameNext = next?.dataset.sender === message.dataset.sender;
+      message.classList.toggle("is-grouped-with-previous", Boolean(samePrevious));
+      message.classList.toggle("is-grouped-with-next", Boolean(sameNext));
+    });
+  };
+  const updateOverflowState = () => {
+    const overflow = scrollArea.scrollHeight > scrollArea.clientHeight + 4;
+    drawer.classList.toggle("has-chat-overflow", overflow);
+    if (scrollBottomButton) {
+      const nearBottom = scrollArea.scrollHeight - scrollArea.scrollTop - scrollArea.clientHeight < 44;
+      scrollBottomButton.hidden = !overflow || nearBottom;
+    }
+  };
+  const scrollToNewest = (behavior = "smooth") => {
+    scrollArea.scrollTo({ top: scrollArea.scrollHeight, behavior });
+    requestAnimationFrame(updateOverflowState);
+  };
   const addMessage = (kind, text = "") => {
     const message = document.createElement("article");
-    message.className = `ask-vault-message ${kind}`;
-    const paragraph = document.createElement("p");
-    paragraph.textContent = text;
-    message.append(paragraph);
+    const sender = kind.includes("user") ? "user" : "assistant";
+    message.className = `ask-vault-message chat-message ${kind}`;
+    message.dataset.sender = sender;
+    if (sender === "assistant") {
+      const avatar = document.createElement("div");
+      avatar.className = "chat-message-avatar";
+      avatar.setAttribute("aria-hidden", "true");
+      avatar.textContent = "WV";
+      message.append(avatar);
+    }
+    const bubble = document.createElement("div");
+    bubble.className = "chat-message-bubble";
+    if (kind.includes("is-loading")) {
+      bubble.classList.add("chat-typing-bubble");
+      bubble.setAttribute("aria-label", "WatchVault is typing");
+      bubble.innerHTML = '<span></span><span></span><span></span>';
+    } else {
+      const paragraph = document.createElement("p");
+      paragraph.textContent = text;
+      bubble.append(paragraph);
+    }
+    const meta = document.createElement("small");
+    meta.className = "chat-message-meta";
+    meta.textContent = sender === "user" ? "Sent" : "Online";
+    message.append(bubble, meta);
     log.append(message);
+    refreshMessageGroups();
     scrollToNewest();
     return message;
   };
@@ -38,6 +92,10 @@
     selectedVibe = "";
     awaitingFavorite = false;
     input.placeholder = "Ask WatchVault...";
+    hero?.classList.remove("is-hidden");
+    setStatus();
+    refreshMessageGroups();
+    scrollToNewest("auto");
   };
   const setOpen = (open) => {
     if (isConcierge) {
@@ -53,11 +111,12 @@
     else resetConversation();
   };
   const appendAnswer = (message, answer, evidenceTargetPrefix) => {
+    const target = message.querySelector(".chat-message-bubble") || message;
     const answerLines = answer.split(/\r?\n/).map((line) => line.replace(/^[-*•]\s*/, "").trim()).filter(Boolean);
     const fitLabel = document.createElement("p");
     fitLabel.className = "concierge-fit-label";
     fitLabel.textContent = "WHY THIS FITS YOU";
-    message.append(fitLabel);
+    target.append(fitLabel);
     if (answerLines.length > 1) {
       const list = document.createElement("ul");
       list.className = "ask-vault-answer-list";
@@ -81,7 +140,7 @@
         } else item.append(citedLine);
         list.append(item);
       });
-      message.append(list);
+      target.append(list);
       return;
     }
     const text = document.createElement("p");
@@ -94,7 +153,7 @@
       title.textContent = citedLine.slice(0, separator);
       text.append(title, document.createTextNode(citedLine.slice(separator)));
     } else text.textContent = citedLine;
-    message.append(text);
+    target.append(text);
   };
   const sendGuideRequest = async ({ query, displayQuery = query, vibe = "", favoriteTitle = "", saveTaste = false, scope = activeScope }) => {
     const submit = form.querySelector("button[type='submit']");
@@ -109,10 +168,12 @@
     if (vibe) requestData.set("vibe", vibe);
     if (favoriteTitle) requestData.set("favorite_title", favoriteTitle);
     if (saveTaste) requestData.set("save_taste", "1");
+    hero?.classList.add("is-hidden");
     addMessage("user", displayQuery);
     input.value = "";
     submit.disabled = true;
-    const pending = addMessage("assistant is-loading", "Finding shows in the Vault…");
+    setStatus("typing...");
+    const pending = addMessage("assistant is-loading");
     try {
       const response = await fetch(form.action, { method: "POST", body: requestData, credentials: "same-origin", headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" } });
       const data = await response.json().catch(() => null);
@@ -124,12 +185,15 @@
       if (data.mode === "new") shownShowIds = data.show_ids || [];
       else shownShowIds = [...new Set([...shownShowIds, ...(data.show_ids || [])])];
       pending.classList.remove("is-loading");
-      pending.innerHTML = "";
+      const bubble = pending.querySelector(".chat-message-bubble");
+      bubble.classList.remove("chat-typing-bubble");
+      bubble.removeAttribute("aria-label");
+      bubble.innerHTML = "";
       if (data.taste_saved) {
         const saved = document.createElement("p");
         saved.className = "ask-vault-profile-note";
         saved.textContent = data.favorite_found ? "I’ll use this vibe and favorite show for future picks." : "I’ll use this vibe for future picks.";
-        pending.append(saved);
+        bubble.append(saved);
       }
       appendAnswer(pending, data.answer, evidenceTargetPrefix);
       if (data.cards) {
@@ -141,15 +205,22 @@
           const evidenceNumber = card.id.replace("catalog-evidence-", "");
           card.id = `${evidenceTargetPrefix}${evidenceNumber}`;
         });
-        pending.append(sources);
+        bubble.append(sources);
         document.dispatchEvent(new CustomEvent("image-fallback:content-added", { detail: sources }));
         document.dispatchEvent(new CustomEvent("watchlist:content-added", { detail: sources }));
       }
     } catch (error) {
       pending.classList.remove("is-loading");
-      pending.textContent = error.message || "WatchVault could not answer that right now.";
+      const bubble = pending.querySelector(".chat-message-bubble");
+      bubble.classList.remove("chat-typing-bubble");
+      bubble.innerHTML = "";
+      const paragraph = document.createElement("p");
+      paragraph.textContent = error.message || "WatchVault could not answer that right now.";
+      bubble.append(paragraph);
     } finally {
       submit.disabled = false;
+      setStatus();
+      refreshMessageGroups();
       input.focus();
       scrollToNewest();
     }
@@ -193,7 +264,7 @@
       skip.dataset.aiGuideSkipFavorite = "true";
       skip.textContent = "Skip for now";
       controls.append(skip);
-      followup.append(controls);
+      (followup.querySelector(".chat-message-bubble") || followup).append(controls);
       input.placeholder = "Name a show you loved...";
       input.focus();
   };
@@ -224,4 +295,13 @@
     }
     sendGuideRequest({ query: typed });
   });
+  scrollArea.addEventListener("scroll", updateOverflowState, { passive: true });
+  scrollBottomButton?.addEventListener("click", () => scrollToNewest());
+  new ResizeObserver(updateOverflowState).observe(scrollArea);
+  new MutationObserver(() => {
+    refreshMessageGroups();
+    updateOverflowState();
+  }).observe(log, { childList: true, subtree: true });
+  refreshMessageGroups();
+  updateOverflowState();
 })();
