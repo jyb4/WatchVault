@@ -111,11 +111,13 @@ body:has(#watchvault-concierge) { min-height:100dvh; }
 #watchvault-concierge.has-chat-overflow #concierge-scroll-area::-webkit-scrollbar { width:5px; }
 #watchvault-concierge #concierge-scroll-area { min-height:0; overscroll-behavior:contain; }
 #watchvault-concierge #concierge-hero.is-hidden { display:none; }
-@keyframes msgSendIn { from { opacity:0; transform:translateY(10px) translateX(8px) scale(.95); } to { opacity:1; transform:translate(0) scale(1); } }
+@keyframes msgSendIn { 0% { opacity:0; transform:translateY(18px) translateX(16px) scale(.88); } 72% { opacity:1; transform:translateY(-1px) translateX(-1px) scale(1.015); } 100% { opacity:1; transform:translate(0) scale(1); } }
 @keyframes msgReceiveIn { from { opacity:0; transform:translateY(10px) translateX(-8px) scale(.95); } to { opacity:1; transform:translate(0) scale(1); } }
 @keyframes msgBounce { 0%,60%,100% { transform:translateY(0); opacity:.45; } 30% { transform:translateY(-4px); opacity:1; } }
-#watchvault-concierge .animate-msg-out { transform-origin:bottom right; animation:msgSendIn .24s cubic-bezier(.22,1,.36,1) forwards; }
+#watchvault-concierge .animate-msg-out { transform-origin:bottom right; animation:msgSendIn .38s cubic-bezier(.22,1,.36,1) forwards; }
 #watchvault-concierge .animate-msg-in { transform-origin:bottom left; animation:msgReceiveIn .26s cubic-bezier(.22,1,.36,1) forwards; }
+#watchvault-concierge .user-receipt { transition:color .2s ease, opacity .2s ease; }
+#watchvault-concierge .receipt-status.is-seen { color:var(--accent); }
 #watchvault-concierge .msg-typing-dot { animation:msgBounce 1.2s infinite ease-in-out; }
 #watchvault-concierge .msg-typing-dot:nth-child(2) { animation-delay:.16s; }
 #watchvault-concierge .msg-typing-dot:nth-child(3) { animation-delay:.32s; }

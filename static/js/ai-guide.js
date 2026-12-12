@@ -333,10 +333,11 @@
       status.classList.toggle("t-text-muted", typing);
     };
     const time = () => new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date());
+    const pause = (milliseconds) => new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+    const nearBottom = () => scrollArea.scrollHeight - scrollArea.scrollTop - scrollArea.clientHeight < 160;
     const scrollToBottom = (force = false) => {
       requestAnimationFrame(() => {
-        const distance = scrollArea.scrollHeight - scrollArea.scrollTop - scrollArea.clientHeight;
-        if (force || distance < 260) scrollArea.scrollTo({ top: scrollArea.scrollHeight, behavior: "smooth" });
+        if (force || nearBottom()) scrollArea.scrollTo({ top: scrollArea.scrollHeight, behavior: "smooth" });
       });
     };
     const updateScrollButton = () => {
@@ -367,6 +368,12 @@
       stream.append(row);
       return row;
     };
+    const markReceiptSeen = (row) => {
+      const receipt = row.querySelector(".receipt-status");
+      if (!receipt) return;
+      receipt.textContent = "Seen";
+      receipt.classList.add("is-seen");
+    };
     const createAssistantTurn = () => {
       const grouped = lastSender === "assistant";
       lastSender = "assistant";
@@ -391,12 +398,15 @@
     const send = async ({ query, displayQuery = query, scope = activeScope }) => {
       if (!query || isGenerating) return;
       ensureConversation();
-      appendUser(displayQuery); scrollToBottom(true);
+      const userRow = appendUser(displayQuery); scrollToBottom(true);
       const request = new FormData(form); request.set("q", query); if (activeTopic) { request.set("context_query", activeTopic); request.set("shown_ids", shownShowIds.join(",")); } if (scope) request.set("scope", scope);
       isGenerating = true; form.querySelector("button[type='submit']").disabled = true; input.value = ""; setStatus("typing...", true);
-      const row = createAssistantTurn(); scrollToBottom(true);
+      const responsePromise = fetch(form.action, { method: "POST", body: request, credentials: "same-origin", headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" } });
+      window.setTimeout(() => markReceiptSeen(userRow), 260);
+      await pause(180);
+      const row = createAssistantTurn(); scrollToBottom();
       try {
-        const response = await fetch(form.action, { method: "POST", body: request, credentials: "same-origin", headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" } });
+        const response = await responsePromise;
         const data = await response.json().catch(() => null); if (!response.ok || !data || data.error) throw new Error(data?.error || "WatchVault could not answer that right now.");
         activeTopic = data.topic_query || query; activeScope = scope; shownShowIds = data.mode === "new" ? (data.show_ids || []) : [...new Set([...shownShowIds, ...(data.show_ids || [])])];
         row.querySelector(".typing-bubble")?.remove(); const delivered = row.querySelector(".assistant-delivery"); const answer = row.querySelector(".assistant-answer"); delivered.classList.remove("hidden");
@@ -404,7 +414,7 @@
         if (data.cards) { const extra = row.querySelector(".assistant-extra"); const sources = document.createElement("section"); sources.className = "ask-vault-sources"; sources.innerHTML = '<div class="ask-vault-cards"></div>'; sources.querySelector(".ask-vault-cards").innerHTML = data.cards; sources.querySelectorAll("[id^='catalog-evidence-']").forEach((card) => { card.id = `${prefix}${card.id.replace("catalog-evidence-", "")}`; }); extra.append(sources); extra.classList.remove("hidden"); document.dispatchEvent(new CustomEvent("image-fallback:content-added", { detail: sources })); document.dispatchEvent(new CustomEvent("watchlist:content-added", { detail: sources })); }
       } catch (error) {
         row.querySelector(".typing-bubble")?.remove(); const delivered = row.querySelector(".assistant-delivery"); delivered.classList.remove("hidden"); const answer = row.querySelector(".assistant-answer"); answer.textContent = error.message || "WatchVault could not answer that right now.";
-      } finally { isGenerating = false; form.querySelector("button[type='submit']").disabled = false; setStatus(); input.focus(); scrollToBottom(true); updateScrollButton(); }
+      } finally { isGenerating = false; form.querySelector("button[type='submit']").disabled = false; setStatus(); input.focus(); scrollToBottom(); updateScrollButton(); }
     };
     form.addEventListener("submit", (event) => { event.preventDefault(); const query = input.value.trim(); if (query) send({ query }); });
     input.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); form.requestSubmit(); } });
