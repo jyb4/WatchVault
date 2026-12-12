@@ -325,6 +325,8 @@
     let responseNumber = 0;
     let lastSender = null;
     let isGenerating = false;
+    let followNewest = true;
+    let automaticScrollUntil = 0;
 
     const setStatus = (text = "Online · catalog ready", typing = false) => {
       if (!status) return;
@@ -336,9 +338,13 @@
     const pause = (milliseconds) => new Promise((resolve) => window.setTimeout(resolve, milliseconds));
     const nearBottom = () => scrollArea.scrollHeight - scrollArea.scrollTop - scrollArea.clientHeight < 160;
     const scrollToBottom = (force = false) => {
-      requestAnimationFrame(() => {
-        if (force || nearBottom()) scrollArea.scrollTo({ top: scrollArea.scrollHeight, behavior: "smooth" });
-      });
+      if (!force && !followNewest) return;
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (force || followNewest) {
+          automaticScrollUntil = Date.now() + 550;
+          scrollArea.scrollTo({ top: scrollArea.scrollHeight, behavior: "smooth" });
+        }
+      }));
     };
     const updateScrollButton = () => {
       const overflow = scrollArea.scrollHeight > scrollArea.clientHeight + 4;
@@ -394,9 +400,10 @@
         const text = document.createElement("p"); const clean = lines[0] || String(answer || ""); const divider = clean.indexOf(":"); if (divider > 0) { const title = document.createElement("strong"); title.textContent = clean.slice(0, divider); text.append(title, document.createTextNode(clean.slice(divider))); } else text.textContent = clean; target.append(text);
       }
     };
-    const reset = () => { stream.replaceChildren(); stream.classList.add("hidden"); hero.classList.remove("hidden"); scrollButton.classList.add("hidden"); scrollButton.classList.remove("flex"); activeTopic = ""; activeScope = ""; shownShowIds = []; responseNumber = 0; lastSender = null; setStatus(); form.reset(); input.focus(); };
+    const reset = () => { stream.replaceChildren(); stream.classList.add("hidden"); hero.classList.remove("hidden"); scrollButton.classList.add("hidden"); scrollButton.classList.remove("flex"); activeTopic = ""; activeScope = ""; shownShowIds = []; responseNumber = 0; lastSender = null; followNewest = true; setStatus(); form.reset(); input.focus(); };
     const send = async ({ query, displayQuery = query, scope = activeScope }) => {
       if (!query || isGenerating) return;
+      followNewest = true;
       ensureConversation();
       const userRow = appendUser(displayQuery); scrollToBottom(true);
       const request = new FormData(form); request.set("q", query); if (activeTopic) { request.set("context_query", activeTopic); request.set("shown_ids", shownShowIds.join(",")); } if (scope) request.set("scope", scope);
@@ -420,6 +427,6 @@
     input.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); form.requestSubmit(); } });
     document.querySelector("[data-ai-guide-reset]")?.addEventListener("click", reset);
     document.querySelectorAll("[data-ai-guide-fill]").forEach((button) => button.addEventListener("click", () => send({ query: button.dataset.aiGuideFill || "", displayQuery: button.textContent.trim().replace(/[\"“”]/g, ""), scope: button.dataset.aiGuideScope || "" })));
-    scrollArea.addEventListener("scroll", updateScrollButton, { passive: true }); scrollButton.addEventListener("click", () => scrollToBottom(true)); new ResizeObserver(updateScrollButton).observe(scrollArea); new MutationObserver(updateScrollButton).observe(stream, { childList: true, subtree: true });
+    scrollArea.addEventListener("scroll", () => { if (Date.now() >= automaticScrollUntil) followNewest = nearBottom(); updateScrollButton(); }, { passive: true }); scrollButton.addEventListener("click", () => { followNewest = true; scrollToBottom(true); }); new ResizeObserver(updateScrollButton).observe(scrollArea); new MutationObserver(updateScrollButton).observe(stream, { childList: true, subtree: true });
   }
 })();

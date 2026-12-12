@@ -107,8 +107,6 @@ body:has(#watchvault-concierge) { min-height:100dvh; }
 }
 #watchvault-concierge #concierge-scroll-area { scrollbar-width:none; }
 #watchvault-concierge #concierge-scroll-area::-webkit-scrollbar { width:0; }
-#watchvault-concierge.has-chat-overflow #concierge-scroll-area { scrollbar-width:thin; scrollbar-color:var(--border-strong) transparent; }
-#watchvault-concierge.has-chat-overflow #concierge-scroll-area::-webkit-scrollbar { width:5px; }
 #watchvault-concierge #concierge-scroll-area { min-height:0; overscroll-behavior:contain; }
 #watchvault-concierge #concierge-hero.is-hidden { display:none; }
 @keyframes msgSendIn { 0% { opacity:0; transform:translateY(18px) translateX(16px) scale(.88); } 72% { opacity:1; transform:translateY(-1px) translateX(-1px) scale(1.015); } 100% { opacity:1; transform:translate(0) scale(1); } }
