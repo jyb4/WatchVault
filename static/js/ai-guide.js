@@ -340,8 +340,10 @@
       });
     };
     const updateScrollButton = () => {
+      const overflow = scrollArea.scrollHeight > scrollArea.clientHeight + 4;
       const distance = scrollArea.scrollHeight - scrollArea.scrollTop - scrollArea.clientHeight;
-      const show = !stream.classList.contains("hidden") && distance > 120;
+      const show = !stream.classList.contains("hidden") && overflow && distance > 120;
+      stage.classList.toggle("has-chat-overflow", overflow);
       scrollButton.classList.toggle("hidden", !show);
       scrollButton.classList.toggle("flex", show);
     };
@@ -408,6 +410,6 @@
     input.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); form.requestSubmit(); } });
     document.querySelector("[data-ai-guide-reset]")?.addEventListener("click", reset);
     document.querySelectorAll("[data-ai-guide-fill]").forEach((button) => button.addEventListener("click", () => send({ query: button.dataset.aiGuideFill || "", displayQuery: button.textContent.trim().replace(/[\"“”]/g, ""), scope: button.dataset.aiGuideScope || "" })));
-    scrollArea.addEventListener("scroll", updateScrollButton, { passive: true }); scrollButton.addEventListener("click", () => scrollToBottom(true)); new ResizeObserver(updateScrollButton).observe(scrollArea);
+    scrollArea.addEventListener("scroll", updateScrollButton, { passive: true }); scrollButton.addEventListener("click", () => scrollToBottom(true)); new ResizeObserver(updateScrollButton).observe(scrollArea); new MutationObserver(updateScrollButton).observe(stream, { childList: true, subtree: true });
   }
 })();
