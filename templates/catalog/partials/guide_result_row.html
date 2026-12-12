@@ -9,6 +9,6 @@
     <h3>{{ show.title }}</h3>
     <p class="concierge-dossier-summary">{{ show.synopsis|striptags|default:"A WatchVault catalog record for this TV series."|truncatechars:260 }}</p>
     <section class="concierge-dossier-evidence"><b>CATALOG EVIDENCE</b><q>{% if show.synopsis %}{{ show.synopsis|striptags|truncatechars:180 }}{% else %}This recommendation is based on the stored WatchVault catalog record.{% endif %}</q></section>
-    <div class="concierge-dossier-actions"><a href="{% url 'v2-show-detail' show.slug %}">View profile</a>{% if user.is_authenticated %}<form method="post" action="{% url 'watchlist-add' show.slug %}" data-watchlist-action="add">{% csrf_token %}<button type="submit">+ Watch Vault</button></form>{% endif %}</div>
+    <div class="concierge-dossier-actions"><a href="{% url 'v2-show-detail' show.slug %}">View profile</a>{% if user.is_authenticated %}<form method="post" action="{% url 'watchlist-add' show.slug %}" data-watchlist-action="add">{% csrf_token %}<input type="hidden" name="next" value="{% url 'v2-show-detail' show.slug %}"><button type="submit">+ Watch Vault</button></form>{% endif %}</div>
   </div>
 </article>

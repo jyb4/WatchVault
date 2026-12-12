@@ -48,4 +48,4 @@
   </main>
 </div>
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/concierge-theme.js' %}" defer></script>{% if user.is_authenticated %}<script src="{% static 'js/ai-guide.js' %}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}<script src="{% static 'js/concierge-theme.js' %}" defer></script>{% if user.is_authenticated %}<script src="{% static 'js/async-watchlist.js' %}" defer></script><script src="{% static 'js/ai-guide.js' %}" defer></script>{% endif %}{% endblock %}
