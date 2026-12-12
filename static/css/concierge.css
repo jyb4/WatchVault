@@ -66,7 +66,13 @@
 
 /* Retain the actual WatchVault chat output; it is data, not a placeholder. */
 #watchvault-concierge [data-ai-guide-drawer] .ask-vault-chat-log { display:flex; flex-direction:column; gap:1rem; padding-bottom:2rem; }
-#watchvault-concierge #chat-stream { gap:0; padding-bottom:.5rem; }
+#watchvault-concierge #chat-stream {
+  min-height:0;
+  max-height:none;
+  overflow:visible;
+  gap:0;
+  padding:0 0 2rem;
+}
 #watchvault-concierge #chat-stream.hidden { display:none; }
 #watchvault-concierge .ask-vault-message { max-width:48rem; border:1px solid var(--border-hairline); border-radius:.75rem; padding:.875rem 1rem; background:var(--bg-surface); color:var(--text-secondary); font-size:.875rem; line-height:1.55; }
 #watchvault-concierge .ask-vault-message.user { align-self:flex-end; background:var(--user-bubble); color:var(--user-bubble-text); }
