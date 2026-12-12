@@ -12,7 +12,7 @@
       <h3><a href="{% url 'v2-show-detail' show.slug %}">{{ show.title }}</a></h3>
       <p class="concierge-dossier-genres">{% for genre in show.genres.all|slice:":3" %}<span>{{ genre.name }}</span>{% empty %}<span>TV series</span>{% endfor %}</p>
       <p class="concierge-dossier-summary">{{ show.synopsis|striptags|default:"A WatchVault catalog record for this TV series."|truncatechars:190 }}</p>
-      <section class="concierge-dossier-fit"><b>WHY THIS FITS TONIGHT</b><p>{{ recommendation|striptags|default:"A strong match from the WatchVault catalog."|truncatechars:170 }}</p></section>
+      <section class="concierge-dossier-fit"><b>WHY THIS FITS TONIGHT</b><p>{{ card_recommendation|striptags|default:"A strong match from the WatchVault catalog."|truncatechars:170 }}</p></section>
     </div>
   </div>
   <footer class="concierge-dossier-actions">{% if user.is_authenticated %}<form method="post" action="{% url 'v2-recommendation-accept' show.slug %}" data-concierge-accept>{% csrf_token %}<button type="submit">Accept &amp; Watch</button></form>{% endif %}<button type="button" class="concierge-skip" data-concierge-skip>Not the vibe →</button></footer>

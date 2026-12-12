@@ -371,6 +371,7 @@ def semantic_guide_api(request):
                 "show": match.show,
                 "evidence_number": index,
                 "recommendation": answer,
+                "card_recommendation": re.sub(r"^\s*(?:[-*•]\s*)?\[\d+\]\s*", "", answer),
                 "match_percent": max(1, min(99, round((1 - float(match.distance)) * 100))),
                 "telemetry": _guide_card_telemetry(match.show),
             },
