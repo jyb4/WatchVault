@@ -99,6 +99,9 @@
 #watchvault-concierge .concierge-dossier-actions button { cursor:pointer; }
 #watchvault-concierge .concierge-dossier-actions a:hover, #watchvault-concierge .concierge-dossier-actions button:hover { border-color:var(--accent); background:var(--accent-soft); }
 #watchvault-concierge .concierge-fit-label { margin:0 0 .45rem; color:var(--accent); font:600 .62rem 'JetBrains Mono',monospace; letter-spacing:.11em; }
+#watchvault-concierge .gemini-dossier-emblem { position:relative; overflow:hidden; min-height:160px; background:linear-gradient(145deg,var(--bg-elevated),var(--bg-rail)); text-decoration:none; }
+#watchvault-concierge .gemini-dossier-emblem::after { content:""; position:absolute; inset:0; background:radial-gradient(circle at 75% 10%,var(--accent-soft),transparent 62%); pointer-events:none; }
+#watchvault-concierge .gemini-dossier-emblem > * { position:relative; z-index:1; }
 
 /* Messaging-app treatment for the concierge thread. */
 body:has(#watchvault-concierge) { min-height:100dvh; }
@@ -114,8 +117,10 @@ body:has(#watchvault-concierge) { min-height:100dvh; }
 @keyframes msgSendIn { from { opacity:0; transform:translateY(10px) translateX(8px) scale(.95); } to { opacity:1; transform:translate(0) scale(1); } }
 @keyframes msgReceiveIn { from { opacity:0; transform:translateY(10px) translateX(-8px) scale(.95); } to { opacity:1; transform:translate(0) scale(1); } }
 @keyframes msgBounce { 0%,60%,100% { transform:translateY(0); opacity:.45; } 30% { transform:translateY(-4px); opacity:1; } }
+@keyframes dossierReveal { from { opacity:0; transform:translateY(10px) scale(.985); } to { opacity:1; transform:translateY(0) scale(1); } }
 #watchvault-concierge .animate-msg-out { transform-origin:bottom right; animation:msgSendIn .24s cubic-bezier(.22,1,.36,1) forwards; }
 #watchvault-concierge .animate-msg-in { transform-origin:bottom left; animation:msgReceiveIn .26s cubic-bezier(.22,1,.36,1) forwards; }
+#watchvault-concierge .animate-dossier { animation:dossierReveal .32s cubic-bezier(.16,1,.3,1) forwards; }
 #watchvault-concierge .msg-typing-dot { animation:msgBounce 1.2s infinite ease-in-out; }
 #watchvault-concierge .msg-typing-dot:nth-child(2) { animation-delay:.16s; }
 #watchvault-concierge .msg-typing-dot:nth-child(3) { animation-delay:.32s; }
