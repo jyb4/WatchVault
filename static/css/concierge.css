@@ -88,7 +88,7 @@
 #watchvault-concierge .ask-vault-message:has(.ask-vault-sources) { width:100%; max-width:100%; background:transparent; border:0; padding:0; }
 #watchvault-concierge .ask-vault-sources > .eyebrow { display:none; }
 #watchvault-concierge .ask-vault-cards { display:block; margin-top:1rem; }
-#watchvault-concierge .concierge-dossier { width:100%; max-width:768px; overflow:hidden; border:1px solid var(--border-strong); border-radius:1rem; background:var(--bg-surface); box-shadow:0 12px 30px rgba(0,0,0,.16); animation:dossierReveal .28s ease-out both; }
+#watchvault-concierge .ask-vault-result.concierge-dossier { display:block!important; width:100%; max-width:768px; min-height:0!important; gap:0!important; padding:0!important; overflow:hidden; border:1px solid var(--border-strong); border-radius:1rem; background:var(--bg-surface); box-shadow:0 12px 30px rgba(0,0,0,.16); animation:dossierReveal .28s ease-out both; }
 #watchvault-concierge .concierge-ledger { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:1rem; padding:.65rem 1.25rem; border-bottom:1px solid var(--border-hairline); background:var(--bg-rail); color:var(--text-muted); font:500 .68rem 'JetBrains Mono',monospace; white-space:nowrap; }
 #watchvault-concierge .concierge-ledger-left { display:flex; min-width:0; align-items:center; gap:.6rem; overflow:hidden; }
 #watchvault-concierge .concierge-ledger-left > * { flex:0 0 auto; }
