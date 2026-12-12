@@ -126,6 +126,14 @@ def _hybrid_guide_score(match, query):
     return semantic_score + genre_score + mood_score
 
 
+def _grounded_guide_fallback(query, match):
+    """Keep a useful, factual concierge result available if writing AI is down."""
+    show = match.show
+    genres = ", ".join(show.genres.values_list("name", flat=True)[:3]) or "TV series"
+    rating = f" It is rated {show.external_rating}/10 in the catalog." if show.external_rating else ""
+    return f"- [1] {show.title}: Its {genres} catalog record is the strongest available match for “{query[:120]}”.{rating}"
+
+
 def signup(request):
     next_url = request.POST.get("next") or request.GET.get("next", "")
     if request.method == "POST":
@@ -216,10 +224,15 @@ def _guide_response_for(user, query, context_query="", shown_ids=None, preferenc
                 # the viewer to compare a wall of loosely related results.
                 matches = ranked_matches[:1]
                 if matches:
-                    answer = create_guide_answer(search_query, matches)
-                    usage_key = f"ai-guide:{user.pk}:{timezone.localdate().isoformat()}"
-                    cache.add(usage_key, 0, timeout=172800)
-                    cache.incr(usage_key)
+                    try:
+                        answer = create_guide_answer(search_query, matches)
+                        usage_key = f"ai-guide:{user.pk}:{timezone.localdate().isoformat()}"
+                        cache.add(usage_key, 0, timeout=172800)
+                        cache.incr(usage_key)
+                    except EmbeddingError:
+                        # The retrieval is still valid catalog evidence. Do not
+                        # turn a temporary writer failure into a blank chat.
+                        answer = _grounded_guide_fallback(search_query, matches[0])
                 elif scope == "watching":
                     answer = "You do not have an in-progress show with catalog data to continue yet."
                 elif scope == "watchlist":
