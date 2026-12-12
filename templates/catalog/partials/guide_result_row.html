@@ -1,4 +1,14 @@
-<article id="catalog-evidence-{{ evidence_number }}" class="ask-vault-result dossier-result">
-  <div class="dossier-mark"><span>DOSSIER</span><strong>{{ show.title|slice:":1" }}</strong><small>★ {% if show.external_rating %}{{ show.external_rating }}{% else %}—{% endif %}</small></div>
-  <div class="dossier-copy"><p>{% if show.premiered_on %}{{ show.premiered_on|date:"Y" }} · {% endif %}{% if show.network %}{{ show.network }} · {% endif %}{% for genre in show.genres.all|slice:":3" %}{{ genre.name }}{% if not forloop.last %} / {% endif %}{% empty %}TV series{% endfor %}</p><h3>{{ show.title }}</h3><div class="dossier-summary">{{ show.synopsis|striptags|default:"A WatchVault catalog record for this TV series."|truncatechars:260 }}</div><div class="dossier-evidence"><b>CATALOG EVIDENCE</b><span>{% if show.synopsis %}{{ show.synopsis|striptags|truncatechars:150 }}{% else %}This recommendation is based on the stored WatchVault catalog record.{% endif %}</span></div><div class="dossier-actions"><a href="{% url 'v2-show-detail' show.slug %}">View profile</a>{% if user.is_authenticated %}<form method="post" action="{% url 'watchlist-add' show.slug %}" data-watchlist-action="add">{% csrf_token %}<button type="submit">+ Watch Vault</button></form>{% endif %}</div></div>
+<article id="catalog-evidence-{{ evidence_number }}" class="ask-vault-result concierge-dossier">
+  <a class="concierge-dossier-art" href="{% url 'v2-show-detail' show.slug %}" aria-label="Open {{ show.title }} profile">
+    {% if show.poster_url %}<img data-poster-image src="{{ show.poster_url }}" alt="Poster for {{ show.title }}" loading="lazy">{% endif %}
+    <span class="concierge-dossier-fallback{% if show.poster_url %} is-hidden{% endif %}" data-poster-fallback>{{ show.title|slice:":1" }}</span>
+    <span class="concierge-dossier-score">★ {% if show.external_rating %}{{ show.external_rating }}{% else %}—{% endif %}</span>
+  </a>
+  <div class="concierge-dossier-copy">
+    <p class="concierge-dossier-meta">{% if show.premiered_on %}{{ show.premiered_on|date:"Y" }} · {% endif %}{% if show.network %}{{ show.network }} · {% endif %}{% for genre in show.genres.all|slice:":3" %}{{ genre.name }}{% if not forloop.last %} / {% endif %}{% empty %}TV series{% endfor %}</p>
+    <h3>{{ show.title }}</h3>
+    <p class="concierge-dossier-summary">{{ show.synopsis|striptags|default:"A WatchVault catalog record for this TV series."|truncatechars:260 }}</p>
+    <section class="concierge-dossier-evidence"><b>CATALOG EVIDENCE</b><q>{% if show.synopsis %}{{ show.synopsis|striptags|truncatechars:180 }}{% else %}This recommendation is based on the stored WatchVault catalog record.{% endif %}</q></section>
+    <div class="concierge-dossier-actions"><a href="{% url 'v2-show-detail' show.slug %}">View profile</a>{% if user.is_authenticated %}<form method="post" action="{% url 'watchlist-add' show.slug %}" data-watchlist-action="add">{% csrf_token %}<button type="submit">+ Watch Vault</button></form>{% endif %}</div>
+  </div>
 </article>

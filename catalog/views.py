@@ -160,7 +160,7 @@ def _guide_search_plan(query, context_query):
     return query, "new"
 
 
-def _guide_response_for(user, query, context_query="", shown_ids=None, preference_context=""):
+def _guide_response_for(user, query, context_query="", shown_ids=None, preference_context="", scope=""):
     """Build a guarded, catalog-only AI Guide response for one member."""
     matches = []
     error = ""
@@ -185,6 +185,13 @@ def _guide_response_for(user, query, context_query="", shown_ids=None, preferenc
                     search_query = f"{search_query}. Viewer taste: {preference_context}"
                 query_embedding = create_embedding(search_query)
                 embedding_queryset = ShowEmbedding.objects.filter(show__status=Show.Status.PUBLISHED)
+                if scope == "watchlist":
+                    embedding_queryset = embedding_queryset.filter(show__watchlistitem__user=user).distinct()
+                elif scope == "watching":
+                    embedding_queryset = embedding_queryset.filter(
+                        show__watchlistitem__user=user,
+                        show__watchlistitem__status=WatchlistItem.Status.WATCHING,
+                    ).distinct()
                 required_genres = _requested_guide_genres(
                     context_query if mode != "new" else search_query
                 )
@@ -200,16 +207,23 @@ def _guide_response_for(user, query, context_query="", shown_ids=None, preferenc
                 ).prefetch_related("show__genres").annotate(
                     distance=CosineDistance("embedding", query_embedding),
                 ).order_by("distance")[:40])
-                matches = sorted(
+                ranked_matches = sorted(
                     candidates,
                     key=lambda match: _hybrid_guide_score(match, search_query),
                     reverse=True,
-                )[:5]
+                )
+                # The concierge makes one confident decision rather than asking
+                # the viewer to compare a wall of loosely related results.
+                matches = ranked_matches[:1]
                 if matches:
                     answer = create_guide_answer(search_query, matches)
                     usage_key = f"ai-guide:{user.pk}:{timezone.localdate().isoformat()}"
                     cache.add(usage_key, 0, timeout=172800)
                     cache.incr(usage_key)
+                elif scope == "watching":
+                    answer = "You do not have an in-progress show with catalog data to continue yet."
+                elif scope == "watchlist":
+                    answer = "Your Watch Vault does not have a saved show with catalog data to pick from yet."
                 elif mode == "alternatives":
                     answer = "You’ve seen the current matches for this search in WatchVault. Try a related mood or a new genre as the catalog grows."
                 elif mode == "refine":
@@ -261,6 +275,9 @@ def semantic_guide_api(request):
     vibe = request.POST.get("vibe", "").strip()
     favorite_title = request.POST.get("favorite_title", "").strip()
     save_taste = request.POST.get("save_taste") == "1"
+    scope = request.POST.get("scope", "").strip()
+    if scope not in {"", "watchlist", "watching"}:
+        return HttpResponseBadRequest("Choose a valid WatchVault scope.")
     profile = TasteProfile.objects.filter(user=request.user).select_related("favorite_show").first()
     preference_context, selected_vibe, favorite_show = _taste_context(vibe, favorite_title, profile)
     if save_taste and selected_vibe:
@@ -269,7 +286,7 @@ def semantic_guide_api(request):
         profile.favorite_show = favorite_show
         profile.save(update_fields=("preferred_vibe", "favorite_show", "updated_at"))
     answer, matches, error, topic_query, mode = _guide_response_for(
-        request.user, query, context_query, shown_ids, preference_context
+        request.user, query, context_query, shown_ids, preference_context, scope
     )
     cards = "".join(
         render_to_string(

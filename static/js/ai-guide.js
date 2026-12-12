@@ -10,6 +10,7 @@
   const log = drawer.querySelector("[data-ai-guide-log]");
   const welcome = log.innerHTML;
   let activeTopic = "";
+  let activeScope = "";
   let shownShowIds = [];
   let responseNumber = 0;
   let selectedVibe = "";
@@ -31,6 +32,7 @@
     form.reset();
     log.innerHTML = welcome;
     activeTopic = "";
+    activeScope = "";
     shownShowIds = [];
     responseNumber = 0;
     selectedVibe = "";
@@ -52,6 +54,10 @@
   };
   const appendAnswer = (message, answer, evidenceTargetPrefix) => {
     const answerLines = answer.split(/\r?\n/).map((line) => line.replace(/^[-*•]\s*/, "").trim()).filter(Boolean);
+    const fitLabel = document.createElement("p");
+    fitLabel.className = "concierge-fit-label";
+    fitLabel.textContent = "WHY THIS FITS YOU";
+    message.append(fitLabel);
     if (answerLines.length > 1) {
       const list = document.createElement("ul");
       list.className = "ask-vault-answer-list";
@@ -79,10 +85,18 @@
       return;
     }
     const text = document.createElement("p");
-    text.textContent = answer;
+    const singleLine = answerLines[0] || answer;
+    const citation = singleLine.match(/^\[(\d+)\]\s*/);
+    const citedLine = citation ? singleLine.slice(citation[0].length) : singleLine;
+    const separator = citedLine.indexOf(":");
+    if (separator > 0) {
+      const title = document.createElement("strong");
+      title.textContent = citedLine.slice(0, separator);
+      text.append(title, document.createTextNode(citedLine.slice(separator)));
+    } else text.textContent = citedLine;
     message.append(text);
   };
-  const sendGuideRequest = async ({ query, displayQuery = query, vibe = "", favoriteTitle = "", saveTaste = false }) => {
+  const sendGuideRequest = async ({ query, displayQuery = query, vibe = "", favoriteTitle = "", saveTaste = false, scope = activeScope }) => {
     const submit = form.querySelector("button[type='submit']");
     if (!query || submit.disabled) return;
     const requestData = new FormData(form);
@@ -91,6 +105,7 @@
       requestData.set("context_query", activeTopic);
       requestData.set("shown_ids", shownShowIds.join(","));
     }
+    if (scope) requestData.set("scope", scope);
     if (vibe) requestData.set("vibe", vibe);
     if (favoriteTitle) requestData.set("favorite_title", favoriteTitle);
     if (saveTaste) requestData.set("save_taste", "1");
@@ -105,6 +120,7 @@
       if (data.error) throw new Error(data.error);
       const evidenceTargetPrefix = `catalog-evidence-${++responseNumber}-`;
       activeTopic = data.topic_query || query;
+      activeScope = scope;
       if (data.mode === "new") shownShowIds = data.show_ids || [];
       else shownShowIds = [...new Set([...shownShowIds, ...(data.show_ids || [])])];
       pending.classList.remove("is-loading");
@@ -153,8 +169,9 @@
   });
   document.querySelectorAll("[data-ai-guide-fill]").forEach((button) => {
     button.addEventListener("click", () => {
-      input.value = button.dataset.aiGuideFill || "";
-      input.focus();
+      const query = button.dataset.aiGuideFill || "";
+      const scope = button.dataset.aiGuideScope || "";
+      sendGuideRequest({ query, displayQuery: button.textContent.trim().replace(/["“”]/g, ""), scope });
     });
   });
   input.addEventListener("keydown", (event) => {
