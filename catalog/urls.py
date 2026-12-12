@@ -11,6 +11,7 @@ urlpatterns = [
     path("api/external-search/", views.external_search, name="external-search"),
     path("shows/source/<int:source_id>/", views.show_from_source, name="source-show"),
     path("shows/<slug:slug>/episodes/", views.episode_page, name="episode-page"),
+    path("v2/discover/", views.V2DiscoverView.as_view(), name="v2-discover"),
     path("v2/shows/<slug:slug>/", views.V2ShowDetailView.as_view(), name="v2-show-detail"),
     path("v2/watch-vault/", views.V2WatchlistView.as_view(), name="v2-watchlist"),
     path("v2/recommendations/<slug:slug>/accept/", views.accept_recommendation, name="v2-recommendation-accept"),

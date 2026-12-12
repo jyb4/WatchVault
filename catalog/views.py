@@ -780,6 +780,26 @@ class V2ShowDetailView(ShowDetailView):
         return context
 
 
+class V2DiscoverView(ListView):
+    """Catalog browsing that stays within the concierge V2 experience."""
+
+    template_name = "catalog/discover_v2.html"
+    context_object_name = "shows"
+    paginate_by = 24
+
+    def get_queryset(self):
+        query = self.request.GET.get("q", "").strip()
+        shows = Show.objects.filter(status=Show.Status.PUBLISHED).prefetch_related("genres")
+        if query:
+            shows = shows.filter(Q(title__icontains=query) | Q(synopsis__icontains=query))
+        return shows.order_by("-external_rating", "-latest_episode_airdate", "title")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["query"] = self.request.GET.get("q", "").strip()
+        return context
+
+
 def episode_page(request, slug):
     """Return one compact episode-guide page, or the page containing an overall episode."""
     show = get_object_or_404(Show, slug=slug, status=Show.Status.PUBLISHED)

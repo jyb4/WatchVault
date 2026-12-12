@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Discover | WatchVault Concierge{% endblock %}
+{% block extra_head %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'css/concierge.css' %}">
+{% endblock %}
+{% block content %}
+<main id="watchvault-concierge" data-theme="rosewood" class="v2-discover-app">
+  <aside class="v2-discover-rail">
+    <a class="v2-discover-brand" href="{% url 'home' %}"><span></span>WatchVault <small>V2</small></a>
+    <nav aria-label="WatchVault navigation">
+      <a href="{% url 'home' %}">Concierge <b>AI</b></a>
+      <a class="is-active" href="{% url 'v2-discover' %}" aria-current="page">Discover</a>
+      {% if user.is_authenticated %}<a href="{% url 'v2-watchlist' %}">Watch Vault</a>{% endif %}
+    </nav>
+    {% if user.is_authenticated %}<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">Log out</button></form>{% endif %}
+  </aside>
+  <section class="v2-discover-workspace">
+    <header><span><i></i> Catalog browsing · WatchVault</span><a href="{% url 'home' %}">Back to chat</a></header>
+    <div class="v2-discover-content">
+      <p class="v2-eyebrow">DISCOVER</p>
+      <h1>Browse the catalog.</h1>
+      <p>Search the shows currently available in WatchVault, then open any result without leaving V2.</p>
+      <form class="v2-discover-search" method="get" role="search"><label for="v2-discover-query">Search WatchVault</label><div><input id="v2-discover-query" name="q" type="search" value="{{ query }}" placeholder="Search titles or descriptions"><button type="submit">Search</button></div></form>
+      {% if query %}<p class="v2-discover-count">Results for “{{ query }}”</p>{% endif %}
+      <div class="v2-discover-grid">
+        {% for show in shows %}
+          <article class="v2-discover-card"><a href="{% url 'v2-show-detail' show.slug %}">{% if show.poster_url %}<img data-poster-image src="{{ show.poster_url }}" alt="Poster for {{ show.title }}" loading="lazy">{% else %}<span>{{ show.title|slice:":1" }}</span>{% endif %}<div><h2>{{ show.title }}</h2><p>{% if show.external_rating %}★ {{ show.external_rating }}{% else %}Not rated{% endif %}{% if show.premiered_on %} · {{ show.premiered_on|date:"Y" }}{% endif %}</p><small>{% for genre in show.genres.all|slice:":3" %}{{ genre.name }}{% if not forloop.last %} · {% endif %}{% empty %}TV series{% endfor %}</small></div></a></article>
+        {% empty %}<p class="v2-discover-empty">No shows match that search yet. Ask the concierge for a recommendation to explore a different part of the catalog.</p>
+        {% endfor %}
+      </div>
+      {% if is_paginated %}<nav class="v2-discover-pages" aria-label="Catalog pages">{% if page_obj.has_previous %}<a href="?q={{ query|urlencode }}&page={{ page_obj.previous_page_number }}">Newer results</a>{% endif %}<span>Page {{ page_obj.number }} of {{ paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="?q={{ query|urlencode }}&page={{ page_obj.next_page_number }}">More shows</a>{% endif %}</nav>{% endif %}
+    </div>
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/concierge-theme.js' %}" defer></script><script src="{% static 'js/image-fallbacks.js' %}" defer></script>{% endblock %}
