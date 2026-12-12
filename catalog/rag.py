@@ -95,7 +95,6 @@ def create_guide_answer(query, matches):
         "model": settings.OPENAI_GUIDE_MODEL,
         "store": False,
         "max_output_tokens": 450,
-        "reasoning": {"effort": "minimal"},
         "instructions": (
             "You are WatchVault's TV discovery guide. Give exactly one concise bullet point for each supplied "
             "catalog record, in the supplied order. Format every line exactly as '- [record number] Show Title: "
