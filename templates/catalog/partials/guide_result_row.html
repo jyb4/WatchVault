@@ -1,6 +1,6 @@
 <article id="catalog-evidence-{{ evidence_number }}" class="ask-vault-result concierge-dossier" data-concierge-recommendation>
   <header class="concierge-ledger">
-    <div class="concierge-ledger-left"><span class="concierge-ledger-dot" aria-hidden="true"></span><strong>{{ match_percent }}% Match</strong><span>★ {% if show.external_rating %}{{ show.external_rating }}{% else %}—{% endif %}</span>{% if show.network %}<span>{{ show.network }}</span>{% endif %}</div>
+    <div class="concierge-ledger-left"><span class="concierge-ledger-dot" aria-hidden="true"></span><strong>{{ match_percent }}% Match</strong><span aria-hidden="true">·</span><span>★ {% if show.external_rating %}{{ show.external_rating }}{% else %}—{% endif %}</span>{% if show.network %}<span class="concierge-ledger-separator" aria-hidden="true">·</span><span class="concierge-ledger-network">{{ show.network }}</span>{% endif %}</div>
     <div class="concierge-ledger-right">{% if show.premiered_on %}{{ show.premiered_on|date:"Y" }}{% endif %}{% if telemetry.episode_count %} · {{ telemetry.episode_count }} eps{% endif %}{% if telemetry.runtime %} · {{ telemetry.runtime }}m{% endif %}</div>
   </header>
   <div class="concierge-dossier-body">
