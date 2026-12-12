@@ -89,12 +89,13 @@
 #watchvault-concierge .ask-vault-sources > .eyebrow { display:none; }
 #watchvault-concierge .ask-vault-cards { display:block; margin-top:1rem; }
 #watchvault-concierge .concierge-dossier { max-width:720px; overflow:hidden; border:1px solid var(--border-strong); border-radius:1rem; background:var(--bg-surface); animation:dossierReveal .28s ease-out both; }
-#watchvault-concierge .concierge-ledger { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.65rem 1rem; border-bottom:1px solid var(--border-hairline); color:var(--text-muted); font:500 .65rem 'JetBrains Mono',monospace; white-space:nowrap; }
+#watchvault-concierge .concierge-ledger { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:1rem; padding:.65rem 1rem; border-bottom:1px solid var(--border-hairline); color:var(--text-muted); font:500 .65rem 'JetBrains Mono',monospace; white-space:nowrap; }
 #watchvault-concierge .concierge-ledger-left { display:flex; min-width:0; align-items:center; gap:.6rem; overflow:hidden; }
+#watchvault-concierge .concierge-ledger-left > * { flex:0 0 auto; }
 #watchvault-concierge .concierge-ledger-left strong { color:var(--positive); }
 #watchvault-concierge .concierge-ledger-left span:not(.concierge-ledger-dot), #watchvault-concierge .concierge-ledger-right { overflow:hidden; text-overflow:ellipsis; }
 #watchvault-concierge .concierge-ledger-dot { width:.5rem; height:.5rem; flex:0 0 auto; border-radius:50%; background:var(--positive); box-shadow:0 0 0 3px var(--positive-soft); }
-#watchvault-concierge .concierge-ledger-right { flex:0 1 auto; text-align:right; }
+#watchvault-concierge .concierge-ledger-right { min-width:0; text-align:right; }
 #watchvault-concierge .concierge-dossier-body { display:grid; grid-template-columns:112px minmax(0,1fr); gap:1rem; padding:1rem; }
 #watchvault-concierge .concierge-dossier-art { display:block; width:100%; aspect-ratio:2/3; overflow:hidden; border:1px solid var(--border-hairline); border-radius:.75rem; background:linear-gradient(145deg,var(--bg-elevated),var(--bg-rail)); }
 #watchvault-concierge .concierge-dossier-art img { display:block; width:100%; height:100%; object-fit:cover; transition:transform .32s ease; }
@@ -109,11 +110,12 @@
 #watchvault-concierge .concierge-dossier-fit { margin:.7rem 0 0; padding-top:.7rem; border-top:1px solid var(--border-hairline); }
 #watchvault-concierge .concierge-dossier-fit b { display:block; margin-bottom:.28rem; color:var(--accent); font:600 .58rem 'JetBrains Mono',monospace; letter-spacing:.12em; }
 #watchvault-concierge .concierge-dossier-fit p { margin:0; color:var(--text-secondary); font-size:.74rem; line-height:1.45; }
-#watchvault-concierge .concierge-dossier-actions { display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:.75rem 1rem; border-top:1px solid var(--border-hairline); }
-#watchvault-concierge .concierge-dossier-actions button { min-height:34px; padding:.45rem .78rem; border:1px solid var(--border-strong); border-radius:.45rem; background:transparent; color:var(--text-primary); font-size:.72rem; font-weight:700; cursor:pointer; }
+#watchvault-concierge .concierge-dossier-actions { display:flex!important; width:100%; align-items:center; justify-content:flex-start; gap:.75rem; padding:.75rem 1rem; border-top:1px solid var(--border-hairline); }
+#watchvault-concierge .concierge-dossier-actions form { display:block!important; flex:0 0 auto; width:auto!important; margin:0!important; }
+#watchvault-concierge .concierge-dossier-actions button { display:inline-flex!important; width:auto!important; min-height:34px; align-items:center; justify-content:center; padding:.45rem .78rem; border:1px solid var(--border-strong); border-radius:.45rem; background:transparent; color:var(--text-primary); font-size:.72rem; font-weight:700; line-height:1; white-space:nowrap; cursor:pointer; }
 #watchvault-concierge .concierge-dossier-actions form button { border-color:var(--accent); background:var(--accent); color:var(--accent-fg); }
 #watchvault-concierge .concierge-dossier-actions form button:hover { background:var(--accent-hover); }
-#watchvault-concierge .concierge-dossier-actions .concierge-skip { border-color:transparent; color:var(--text-muted); }
+#watchvault-concierge .concierge-dossier-actions .concierge-skip { margin-left:auto; border-color:transparent; color:var(--text-muted); }
 #watchvault-concierge .concierge-dossier-actions .concierge-skip:hover { color:var(--text-primary); background:var(--accent-soft); }
 #watchvault-concierge .concierge-dossier.is-skipped { opacity:.54; transition:opacity .2s ease; }
 @keyframes dossierReveal { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
