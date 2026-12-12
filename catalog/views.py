@@ -239,11 +239,11 @@ def _guide_response_for(user, query, context_query="", shown_ids=None, preferenc
                 query_embedding = create_embedding(search_query)
                 embedding_queryset = ShowEmbedding.objects.filter(show__status=Show.Status.PUBLISHED)
                 if scope == "watchlist":
-                    embedding_queryset = embedding_queryset.filter(show__watchlistitem__user=user).distinct()
+                    embedding_queryset = embedding_queryset.filter(show__saved_by__user=user).distinct()
                 elif scope == "watching":
                     embedding_queryset = embedding_queryset.filter(
-                        show__watchlistitem__user=user,
-                        show__watchlistitem__status=WatchlistItem.Status.WATCHING,
+                        show__saved_by__user=user,
+                        show__saved_by__status=WatchlistItem.Status.WATCHING,
                     ).distinct()
                 required_genres = _requested_guide_genres(
                     context_query if mode != "new" else search_query
@@ -257,8 +257,8 @@ def _guide_response_for(user, query, context_query="", shown_ids=None, preferenc
                     embedding_queryset = embedding_queryset.exclude(show_id__in=shown_ids)
                 elif not scope:
                     embedding_queryset = embedding_queryset.exclude(
-                        show__watchlistitem__user=user,
-                        show__watchlistitem__status__in=[WatchlistItem.Status.COMPLETED, WatchlistItem.Status.DROPPED],
+                        show__saved_by__user=user,
+                        show__saved_by__status__in=[WatchlistItem.Status.COMPLETED, WatchlistItem.Status.DROPPED],
                     )
                 candidates = list(embedding_queryset.select_related(
                     "show"
