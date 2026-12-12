@@ -41,6 +41,8 @@
 #watchvault-concierge .t-accent-pill { background:var(--accent-soft); border-color:var(--accent-border); color:var(--accent); }
 #watchvault-concierge .t-accent-bg { background:var(--accent); color:var(--accent-fg); }
 #watchvault-concierge .t-accent-bg:hover { background:var(--accent-hover); }
+#watchvault-concierge .t-user-bubble { background:var(--accent); color:var(--accent-fg); box-shadow:0 2px 10px rgba(0,0,0,.14); }
+#watchvault-concierge .t-bot-bubble { background:var(--bg-surface); color:var(--text-primary); border:1px solid var(--border-hairline); box-shadow:0 2px 8px rgba(0,0,0,.08); }
 #watchvault-concierge .stage-ambient { background-image:var(--stage-glow); }
 #watchvault-concierge .t-input { background:var(--bg-surface); color:var(--text-primary); border:1px solid var(--border-hairline); transition:border-color .2s ease, box-shadow .2s ease; }
 #watchvault-concierge .t-input:focus { outline:0; border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft); }
@@ -146,6 +148,14 @@ body:has(#watchvault-concierge) { min-height:100dvh; }
 #watchvault-concierge .chat-message .ask-vault-sources, #watchvault-concierge .chat-message .ask-vault-cards { max-height:none; overflow:visible; }
 #watchvault-concierge .chat-message:has(.ask-vault-sources) { width:100%; max-width:100%; }
 #watchvault-concierge .chat-message:has(.ask-vault-sources) .chat-message-bubble { width:100%; max-width:768px; background:transparent; border:0; box-shadow:none; padding:0; }
+@keyframes msgSendIn { from { opacity:0; transform:translateY(10px) translateX(8px) scale(.95); } to { opacity:1; transform:translate(0) scale(1); } }
+@keyframes msgReceiveIn { from { opacity:0; transform:translateY(10px) translateX(-8px) scale(.95); } to { opacity:1; transform:translate(0) scale(1); } }
+@keyframes msgBounce { 0%,60%,100% { transform:translateY(0); opacity:.45; } 30% { transform:translateY(-4px); opacity:1; } }
+#watchvault-concierge .animate-msg-out { transform-origin:bottom right; animation:msgSendIn .24s cubic-bezier(.22,1,.36,1) forwards; }
+#watchvault-concierge .animate-msg-in { transform-origin:bottom left; animation:msgReceiveIn .26s cubic-bezier(.22,1,.36,1) forwards; }
+#watchvault-concierge .msg-typing-dot { animation:msgBounce 1.2s infinite ease-in-out; }
+#watchvault-concierge .msg-typing-dot:nth-child(2) { animation-delay:.16s; }
+#watchvault-concierge .msg-typing-dot:nth-child(3) { animation-delay:.32s; }
 @keyframes chat-dot { 0%,80%,100% { transform:translateY(0); opacity:.45; } 40% { transform:translateY(-4px); opacity:1; } }
 @keyframes chat-in-left { from { opacity:0; transform:translate(-10px, 10px) scale(.96); } to { opacity:1; transform:translate(0,0) scale(1); } }
 @keyframes chat-in-right { from { opacity:0; transform:translate(10px, 10px) scale(.96); } to { opacity:1; transform:translate(0,0) scale(1); } }

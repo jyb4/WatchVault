@@ -2,6 +2,10 @@
   const drawer = document.querySelector("[data-ai-guide-drawer], [data-ai-guide-concierge]");
   if (!drawer) return;
   const isConcierge = drawer.hasAttribute("data-ai-guide-concierge");
+  if (isConcierge) {
+    initConciergeChat(drawer);
+    return;
+  }
   const trigger = document.querySelector("[data-ai-guide-open]");
   const backdrop = document.querySelector("[data-ai-guide-backdrop]");
   const closeButton = drawer.querySelector("[data-ai-guide-close]");
@@ -305,4 +309,105 @@
   }).observe(log, { childList: true, subtree: true });
   refreshMessageGroups();
   updateOverflowState();
+  function initConciergeChat(stage) {
+    const form = stage.querySelector("[data-ai-guide-form]");
+    const input = stage.querySelector("input[name='q']");
+    const stream = stage.querySelector("[data-ai-guide-log]");
+    const hero = stage.querySelector("#concierge-hero");
+    const scrollArea = stage.querySelector("[data-chat-scroll]");
+    const status = stage.querySelector("[data-chat-status]");
+    const scrollButton = stage.querySelector("[data-chat-scroll-bottom]");
+    if (!form || !input || !stream || !scrollArea) return;
+
+    let activeTopic = "";
+    let activeScope = "";
+    let shownShowIds = [];
+    let responseNumber = 0;
+    let lastSender = null;
+    let isGenerating = false;
+
+    const setStatus = (text = "Online · catalog ready", typing = false) => {
+      if (!status) return;
+      status.textContent = text;
+      status.classList.toggle("t-positive-text", !typing);
+      status.classList.toggle("t-text-muted", typing);
+    };
+    const time = () => new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date());
+    const scrollToBottom = (force = false) => {
+      requestAnimationFrame(() => {
+        const distance = scrollArea.scrollHeight - scrollArea.scrollTop - scrollArea.clientHeight;
+        if (force || distance < 260) scrollArea.scrollTo({ top: scrollArea.scrollHeight, behavior: "smooth" });
+      });
+    };
+    const updateScrollButton = () => {
+      const distance = scrollArea.scrollHeight - scrollArea.scrollTop - scrollArea.clientHeight;
+      const show = !stream.classList.contains("hidden") && distance > 120;
+      scrollButton.classList.toggle("hidden", !show);
+      scrollButton.classList.toggle("flex", show);
+    };
+    const ensureConversation = () => {
+      if (!stream.classList.contains("hidden")) return;
+      hero.classList.add("hidden");
+      stream.classList.remove("hidden");
+      const divider = document.createElement("div");
+      divider.className = "flex justify-center my-3";
+      divider.innerHTML = '<span class="px-3 py-0.5 rounded-full t-surface border t-border text-[10px] font-mono t-text-muted">Today · Session Started</span>';
+      stream.append(divider);
+    };
+    const appendUser = (text) => {
+      const grouped = lastSender === "user";
+      lastSender = "user";
+      const row = document.createElement("div");
+      row.className = `${grouped ? "mt-1" : "mt-4"} flex flex-col items-end animate-msg-out`;
+      row.innerHTML = `<div class="max-w-[82%] sm:max-w-[70%] px-4 py-2.5 ${grouped ? "rounded-2xl rounded-tr-md rounded-br-sm" : "rounded-2xl rounded-br-sm"} t-user-bubble text-sm leading-relaxed"></div><div class="user-receipt flex items-center gap-1.5 mt-1 px-1 text-[10px] font-mono t-text-muted"><span>${time()}</span><span>·</span><span class="receipt-status">Sent</span></div>`;
+      row.querySelector("div").textContent = text;
+      if (grouped) stream.querySelectorAll(".user-receipt").forEach((receipt, index, list) => { if (index === list.length - 1) receipt.classList.add("hidden"); });
+      stream.append(row);
+      return row;
+    };
+    const createAssistantTurn = () => {
+      const grouped = lastSender === "assistant";
+      lastSender = "assistant";
+      const row = document.createElement("div");
+      row.className = `${grouped ? "mt-1.5" : "mt-4"} flex items-end gap-2.5 animate-msg-in`;
+      const radius = grouped ? "rounded-2xl rounded-tl-md rounded-bl-sm" : "rounded-2xl rounded-bl-sm";
+      row.innerHTML = `${grouped ? '<div class="w-7 shrink-0"></div>' : '<div class="w-7 h-7 rounded-full t-accent-bg flex items-center justify-center font-serif text-sm font-bold shrink-0 mb-5 shadow-sm">W</div>'}<div class="flex-1 min-w-0 flex flex-col items-start"><div class="typing-bubble inline-flex items-center gap-2.5 px-4 py-3 ${radius} t-bot-bubble"><div class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full msg-typing-dot" style="background-color:var(--accent)"></span><span class="w-1.5 h-1.5 rounded-full msg-typing-dot" style="background-color:var(--accent)"></span><span class="w-1.5 h-1.5 rounded-full msg-typing-dot" style="background-color:var(--accent)"></span></div><span class="text-[11px] font-mono t-text-muted">Finding the best catalog match...</span></div><div class="assistant-delivery hidden w-full flex flex-col items-start"><div class="assistant-answer max-w-[88%] sm:max-w-[78%] px-4 py-2.5 ${radius} t-bot-bubble text-sm leading-relaxed animate-msg-in"></div><div class="assistant-extra hidden w-full mt-2"></div><div class="flex flex-wrap items-center gap-1.5 mt-1 px-1 text-[10px] font-mono t-text-muted"><span>${time()}</span><span>·</span><span class="t-positive-text">✓ Catalog-grounded</span></div></div></div>`;
+      stream.append(row);
+      return row;
+    };
+    const appendAnswer = (target, answer, prefix) => {
+      const lines = String(answer || "").split(/\r?\n/).map((line) => line.replace(/^[-*•]\s*/, "").trim()).filter(Boolean);
+      if (lines.length > 1) {
+        const list = document.createElement("ul"); list.className = "ask-vault-answer-list";
+        lines.forEach((line) => { const item = document.createElement("li"); const hit = line.match(/^\[(\d+)\]\s*/); const clean = hit ? line.slice(hit[0].length) : line; if (hit) { const link = document.createElement("a"); link.href = `#${prefix}${hit[1]}`; link.className = "ask-vault-citation"; link.textContent = `[${hit[1]}]`; item.append(link, document.createTextNode(" ")); } const divider = clean.indexOf(":"); if (divider > 0) { const title = document.createElement("strong"); title.textContent = clean.slice(0, divider); item.append(title, document.createTextNode(clean.slice(divider))); } else item.append(clean); list.append(item); });
+        target.append(list);
+      } else {
+        const text = document.createElement("p"); const clean = lines[0] || String(answer || ""); const divider = clean.indexOf(":"); if (divider > 0) { const title = document.createElement("strong"); title.textContent = clean.slice(0, divider); text.append(title, document.createTextNode(clean.slice(divider))); } else text.textContent = clean; target.append(text);
+      }
+    };
+    const reset = () => { stream.replaceChildren(); stream.classList.add("hidden"); hero.classList.remove("hidden"); scrollButton.classList.add("hidden"); scrollButton.classList.remove("flex"); activeTopic = ""; activeScope = ""; shownShowIds = []; responseNumber = 0; lastSender = null; setStatus(); form.reset(); input.focus(); };
+    const send = async ({ query, displayQuery = query, scope = activeScope }) => {
+      if (!query || isGenerating) return;
+      ensureConversation();
+      appendUser(displayQuery); scrollToBottom(true);
+      const request = new FormData(form); request.set("q", query); if (activeTopic) { request.set("context_query", activeTopic); request.set("shown_ids", shownShowIds.join(",")); } if (scope) request.set("scope", scope);
+      isGenerating = true; form.querySelector("button[type='submit']").disabled = true; input.value = ""; setStatus("typing...", true);
+      const row = createAssistantTurn(); scrollToBottom(true);
+      try {
+        const response = await fetch(form.action, { method: "POST", body: request, credentials: "same-origin", headers: { Accept: "application/json", "X-Requested-With": "XMLHttpRequest" } });
+        const data = await response.json().catch(() => null); if (!response.ok || !data || data.error) throw new Error(data?.error || "WatchVault could not answer that right now.");
+        activeTopic = data.topic_query || query; activeScope = scope; shownShowIds = data.mode === "new" ? (data.show_ids || []) : [...new Set([...shownShowIds, ...(data.show_ids || [])])];
+        row.querySelector(".typing-bubble")?.remove(); const delivered = row.querySelector(".assistant-delivery"); const answer = row.querySelector(".assistant-answer"); delivered.classList.remove("hidden");
+        const prefix = `catalog-evidence-${++responseNumber}-`; appendAnswer(answer, data.answer, prefix);
+        if (data.cards) { const extra = row.querySelector(".assistant-extra"); const sources = document.createElement("section"); sources.className = "ask-vault-sources"; sources.innerHTML = '<div class="ask-vault-cards"></div>'; sources.querySelector(".ask-vault-cards").innerHTML = data.cards; sources.querySelectorAll("[id^='catalog-evidence-']").forEach((card) => { card.id = `${prefix}${card.id.replace("catalog-evidence-", "")}`; }); extra.append(sources); extra.classList.remove("hidden"); document.dispatchEvent(new CustomEvent("image-fallback:content-added", { detail: sources })); document.dispatchEvent(new CustomEvent("watchlist:content-added", { detail: sources })); }
+      } catch (error) {
+        row.querySelector(".typing-bubble")?.remove(); const delivered = row.querySelector(".assistant-delivery"); delivered.classList.remove("hidden"); const answer = row.querySelector(".assistant-answer"); answer.textContent = error.message || "WatchVault could not answer that right now.";
+      } finally { isGenerating = false; form.querySelector("button[type='submit']").disabled = false; setStatus(); input.focus(); scrollToBottom(true); updateScrollButton(); }
+    };
+    form.addEventListener("submit", (event) => { event.preventDefault(); const query = input.value.trim(); if (query) send({ query }); });
+    input.addEventListener("keydown", (event) => { if (event.key === "Enter") { event.preventDefault(); form.requestSubmit(); } });
+    document.querySelector("[data-ai-guide-reset]")?.addEventListener("click", reset);
+    document.querySelectorAll("[data-ai-guide-fill]").forEach((button) => button.addEventListener("click", () => send({ query: button.dataset.aiGuideFill || "", displayQuery: button.textContent.trim().replace(/[\"“”]/g, ""), scope: button.dataset.aiGuideScope || "" })));
+    scrollArea.addEventListener("scroll", updateScrollButton, { passive: true }); scrollButton.addEventListener("click", () => scrollToBottom(true)); new ResizeObserver(updateScrollButton).observe(scrollArea);
+  }
 })();
