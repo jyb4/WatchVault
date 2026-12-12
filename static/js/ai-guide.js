@@ -40,10 +40,11 @@
   };
   const updateOverflowState = () => {
     const overflow = scrollArea.scrollHeight > scrollArea.clientHeight + 4;
-    drawer.classList.toggle("has-chat-overflow", overflow);
+    const hasConversation = log.querySelectorAll("[data-sender]").length > 1;
+    drawer.classList.toggle("has-chat-overflow", overflow && hasConversation);
     if (scrollBottomButton) {
       const nearBottom = scrollArea.scrollHeight - scrollArea.scrollTop - scrollArea.clientHeight < 44;
-      scrollBottomButton.hidden = !overflow || nearBottom;
+      scrollBottomButton.hidden = !overflow || !hasConversation || nearBottom;
     }
   };
   const scrollToNewest = (behavior = "smooth") => {
