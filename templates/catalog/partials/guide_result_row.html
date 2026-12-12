@@ -1,30 +1,14 @@
-<article id="catalog-evidence-{{ evidence_number }}" class="gemini-dossier w-full mt-1.5 rounded-2xl t-surface border t-border-strong overflow-hidden shadow-sm animate-dossier">
-  <div class="flex flex-col sm:flex-row">
-    <a class="gemini-dossier-emblem sm:w-44 shrink-0 p-5 border-b sm:border-b-0 sm:border-r t-border flex sm:flex-col justify-between items-center sm:items-start gap-4" href="{% url 'v2-show-detail' show.slug %}" aria-label="Open {{ show.title }} profile">
-      <div>
-        <div class="text-[10px] font-mono uppercase tracking-widest t-text-muted">Dossier</div>
-        <div class="font-serif text-3xl t-text tracking-tight mt-0.5">{{ show.title|slice:":1" }}</div>
-      </div>
-      <div class="sm:w-full">
-        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-black/35 backdrop-blur-sm border border-white/15 text-xs font-mono font-semibold text-white">★ {% if show.external_rating %}{{ show.external_rating }}{% else %}—{% endif %}</div>
-        <div class="hidden sm:block text-[11px] font-mono t-text-muted mt-2">{% if show.premiered_on %}{{ show.premiered_on|date:"Y" }}{% else %}TV series{% endif %}</div>
-      </div>
-    </a>
-    <div class="flex-1 p-5 sm:p-6 flex flex-col justify-between gap-4">
-      <div>
-        <div class="flex flex-wrap items-center gap-2 text-[11px] font-mono t-text-muted">{% if show.premiered_on %}<span>{{ show.premiered_on|date:"Y" }}</span><span>·</span>{% endif %}{% if show.network %}<span>{{ show.network }}</span><span>·</span>{% endif %}<span class="t-text-sec">{% for genre in show.genres.all|slice:":3" %}{{ genre.name }}{% if not forloop.last %} / {% endif %}{% empty %}TV series{% endfor %}</span></div>
-        <h3 class="font-serif text-2xl sm:text-3xl t-text tracking-tight mt-1">{{ show.title }}</h3>
-        <p class="text-xs sm:text-[13px] t-text-sec mt-2 leading-relaxed">{{ show.synopsis|striptags|default:"A WatchVault catalog record for this TV series."|truncatechars:260 }}</p>
-        <div class="mt-4 p-3.5 rounded-xl t-rail border t-border">
-          <div class="text-[10px] font-mono uppercase tracking-widest t-accent-text mb-1.5">Catalog evidence</div>
-          <ul class="space-y-1.5 text-xs t-text leading-relaxed"><li class="flex items-start gap-2"><span class="t-accent-text mt-0.5">•</span><span>{% if show.synopsis %}{{ show.synopsis|striptags|truncatechars:180 }}{% else %}This recommendation is based on the stored WatchVault catalog record.{% endif %}</span></li></ul>
-        </div>
-      </div>
-      <div class="flex flex-wrap items-center gap-2 pt-2 border-t t-border">
-        <a href="{% url 'v2-show-detail' show.slug %}" class="px-4 py-2 rounded-lg t-accent-bg text-xs font-semibold transition-all active:scale-95">View profile</a>
-        {% if user.is_authenticated %}<form method="post" action="{% url 'watchlist-add' show.slug %}" data-watchlist-action="add">{% csrf_token %}<button type="submit" class="px-3.5 py-2 rounded-lg t-rail hover:t-elevated border t-border hover:t-border-strong text-xs font-medium t-text transition-colors">+ Watch Vault</button></form>{% endif %}
-        <a href="{% url 'v2-show-detail' show.slug %}" class="px-3 py-2 text-xs font-medium t-text-muted hover:t-text transition-colors sm:ml-auto">Open details</a>
-      </div>
-    </div>
+<article id="catalog-evidence-{{ evidence_number }}" class="ask-vault-result concierge-dossier">
+  <a class="concierge-dossier-art" href="{% url 'v2-show-detail' show.slug %}" aria-label="Open {{ show.title }} profile">
+    {% if show.poster_url %}<img data-poster-image src="{{ show.poster_url }}" alt="Poster for {{ show.title }}" loading="lazy">{% endif %}
+    <span class="concierge-dossier-fallback{% if show.poster_url %} is-hidden{% endif %}" data-poster-fallback>{{ show.title|slice:":1" }}</span>
+    <span class="concierge-dossier-score">★ {% if show.external_rating %}{{ show.external_rating }}{% else %}—{% endif %}</span>
+  </a>
+  <div class="concierge-dossier-copy">
+    <p class="concierge-dossier-meta">{% if show.premiered_on %}{{ show.premiered_on|date:"Y" }} · {% endif %}{% if show.network %}{{ show.network }} · {% endif %}{% for genre in show.genres.all|slice:":3" %}{{ genre.name }}{% if not forloop.last %} / {% endif %}{% empty %}TV series{% endfor %}</p>
+    <h3>{{ show.title }}</h3>
+    <p class="concierge-dossier-summary">{{ show.synopsis|striptags|default:"A WatchVault catalog record for this TV series."|truncatechars:260 }}</p>
+    <section class="concierge-dossier-evidence"><b>CATALOG EVIDENCE</b><q>{% if show.synopsis %}{{ show.synopsis|striptags|truncatechars:180 }}{% else %}This recommendation is based on the stored WatchVault catalog record.{% endif %}</q></section>
+    <div class="concierge-dossier-actions"><a href="{% url 'v2-show-detail' show.slug %}">View profile</a>{% if user.is_authenticated %}<form method="post" action="{% url 'watchlist-add' show.slug %}" data-watchlist-action="add">{% csrf_token %}<button type="submit">+ Watch Vault</button></form>{% endif %}</div>
   </div>
 </article>
