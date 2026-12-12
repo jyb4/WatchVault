@@ -367,7 +367,11 @@ def semantic_guide_api(request):
     cards = "".join(
         render_to_string(
             "catalog/partials/guide_result_row.html",
-            {"show": match.show, "evidence_number": index},
+            {
+                "show": match.show,
+                "evidence_number": index,
+                "recommendation": answer,
+            },
             request=request,
         )
         for index, match in enumerate(matches, start=1)
