@@ -152,7 +152,8 @@ def interpret_discovery_query(query):
             "expanded_query, include_terms, exclude_terms. expanded_query should preserve the user's intent "
             "in searchable plain language. include_terms and exclude_terms are short concepts, genres, tones, "
             "tropes, pacing, or runtime preferences. Correct obvious spelling variants, but do not invent "
-            "shows, facts, actors, platforms, or user preferences. Each list may have at most 8 items."
+            "shows, facts, actors, platforms, or user preferences. Only place a term in exclude_terms when "
+            "the viewer explicitly says they do not want it. Each list may have at most 8 items."
         ),
         "input": f"Viewer request: {query[:300]}",
     }, "query understanding")

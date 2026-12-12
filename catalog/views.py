@@ -114,7 +114,7 @@ def _requested_guide_genres(query):
 
 def _cached_query_intent(query):
     """Interpret new free-form requests once, then reuse the safe cached result."""
-    key = f"guide-intent:v1:{hashlib.sha256(query.casefold().encode()).hexdigest()}"
+    key = f"guide-intent:v2:{hashlib.sha256(query.casefold().encode()).hexdigest()}"
     cached = cache.get(key)
     if cached:
         return cached
