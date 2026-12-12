@@ -113,7 +113,11 @@ body:has(#watchvault-concierge) { min-height:100dvh; }
 #watchvault-concierge #concierge-scroll-area::-webkit-scrollbar { width:0; }
 #watchvault-concierge.has-chat-overflow #concierge-scroll-area { scrollbar-width:thin; scrollbar-color:var(--border-strong) transparent; }
 #watchvault-concierge.has-chat-overflow #concierge-scroll-area::-webkit-scrollbar { width:5px; }
-#watchvault-concierge .chat-thread { min-height:100%; justify-content:flex-end; gap:.35rem; padding:1.5rem 0 1rem; }
+#watchvault-concierge #concierge-scroll-area { min-height:0; overscroll-behavior:contain; }
+#watchvault-concierge #concierge-scroll-area > .max-w-3xl { width:100%; min-height:100%; flex:0 0 auto; }
+#watchvault-concierge #concierge-scroll-area > .max-w-3xl:has(#concierge-hero.is-hidden) { display:block; }
+#watchvault-concierge #concierge-scroll-area > .max-w-3xl:has(#concierge-hero.is-hidden) .chat-thread { min-height:100%; }
+#watchvault-concierge .chat-thread { display:flex; flex-direction:column; justify-content:flex-end; gap:.35rem; min-height:0; padding:1.5rem 0 1rem; }
 #watchvault-concierge .chat-day-divider { display:flex; align-items:center; gap:.75rem; margin:0 0 .85rem; color:var(--text-muted); font:500 .65rem 'JetBrains Mono',monospace; text-transform:uppercase; letter-spacing:.1em; }
 #watchvault-concierge .chat-day-divider::before, #watchvault-concierge .chat-day-divider::after { content:""; height:1px; flex:1; background:var(--border-hairline); }
 #watchvault-concierge .chat-message { position:relative; display:grid; align-items:end; column-gap:.5rem; max-width:min(86%, 48rem); padding:0; border:0; background:transparent; color:var(--text-secondary); animation:chat-in-left .26s cubic-bezier(.22,1,.36,1) both; }
@@ -139,6 +143,7 @@ body:has(#watchvault-concierge) { min-height:100dvh; }
 #watchvault-concierge .chat-send-button { position:absolute; right:.42rem; display:grid; width:35px; height:35px; place-items:center; border-radius:999px; }
 #watchvault-concierge #concierge-hero.is-hidden { display:none; }
 #watchvault-concierge .chat-message .ask-vault-sources { margin-top:1rem; }
+#watchvault-concierge .chat-message .ask-vault-sources, #watchvault-concierge .chat-message .ask-vault-cards { max-height:none; overflow:visible; }
 #watchvault-concierge .chat-message:has(.ask-vault-sources) { width:100%; max-width:100%; }
 #watchvault-concierge .chat-message:has(.ask-vault-sources) .chat-message-bubble { width:100%; max-width:768px; background:transparent; border:0; box-shadow:none; padding:0; }
 @keyframes chat-dot { 0%,80%,100% { transform:translateY(0); opacity:.45; } 40% { transform:translateY(-4px); opacity:1; } }
