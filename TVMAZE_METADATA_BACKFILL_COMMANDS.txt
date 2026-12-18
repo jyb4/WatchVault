@@ -7,13 +7,21 @@ ssh deploy@157.230.175.161
 cd /home/deploy/WatchVault-qa
 
 
+
 1a. Create and verify a QA database backup before backfill
 ----------------------------------------------------------
 mkdir -p ~/backups/watchvault-qa
-backup=~/backups/watchvault-qa/watchvault-qa-$(date +%Y%m%d-%H%M%S).dump
-sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$backup"
+stamp=$(date +%Y%m%d-%H%M%S)
+backup=~/backups/watchvault-qa/watchvault-qa-$stamp.dump
+container=$(sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging ps -q db)
+inside=/tmp/watchvault-qa-$stamp.dump
+sudo docker exec "$container" pg_dump -U watchvault -d watchvault -Fc -f "$inside"
+sudo docker cp "$container:$inside" "$backup"
+sudo docker exec "$container" rm -f "$inside"
 test -s "$backup" && echo "Backup created: $backup"
-sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging exec -T db pg_restore -l < "$backup" | head
+sudo docker cp "$backup" "$container:$inside"
+sudo docker exec "$container" pg_restore -l "$inside" | head
+sudo docker exec "$container" rm -f "$inside"
 sha256sum "$backup"
 
 The backup is confirmed when the file is non-empty, pg_restore prints its
@@ -25,7 +33,11 @@ archive table of contents, and sha256sum prints a checksum.
 # Replace the path with the backup file you created. This overwrites QA data.
 backup=~/backups/watchvault-qa/watchvault-qa-YYYYMMDD-HHMMSS.dump
 sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging stop web
-sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < "$backup"
+container=$(sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging ps -q db)
+inside=/tmp/watchvault-qa-restore.dump
+sudo docker cp "$backup" "$container:$inside"
+sudo docker exec "$container" pg_restore -U watchvault -d watchvault --clean --if-exists --no-owner "$inside"
+sudo docker exec "$container" rm -f "$inside"
 sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging up -d web
 sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging exec -T web python manage.py check
 
