@@ -66,6 +66,8 @@ class Command(BaseCommand):
                         show.save(update_fields=["tvmaze_metadata_checked_at", "tvmaze_metadata_error", "updated_at"])
                     not_found += 1
                     self.stderr.write(self.style.WARNING(f"No TVmaze record for {show.pk} ({show.title}); marked not_found."))
+                    if processed < total:
+                        time.sleep(self.REQUEST_INTERVAL_SECONDS)
                     continue
                 failed += 1
                 reason = "rate_limited" if error and error.status == 429 else "temporary_failure"
@@ -73,6 +75,8 @@ class Command(BaseCommand):
                     show.tvmaze_metadata_error = reason
                     show.save(update_fields=["tvmaze_metadata_error", "updated_at"])
                 self.stderr.write(self.style.WARNING(f"Failed {show.pk} ({show.title}): {reason}; it will be retried next run."))
+                if processed < total:
+                    time.sleep(self.REQUEST_INTERVAL_SECONDS)
                 continue
 
             values = {
