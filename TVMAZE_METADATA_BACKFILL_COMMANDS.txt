@@ -53,6 +53,12 @@ The command is resumable. If the network or API fails, run the same command
 again later. Completed records are skipped; only records missing at least one
 metadata field are retried.
 
+Final summary example:
+Processed 25; updated 22; unchanged 1; skipped 140; not_found 1; failed 1.
+
+Skipped means records that were already complete or had a successful earlier
+check. Failed records remain eligible for the next normal run.
+
 
 6. Force-refresh all TVmaze shows later (optional)
 ---------------------------------------------------

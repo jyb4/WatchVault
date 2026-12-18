@@ -30,13 +30,14 @@ class Command(BaseCommand):
 
         base_queryset = Show.objects.filter(source_name="TVmaze").exclude(source_id__isnull=True).exclude(source_id="")
         if not options["force"]:
-            queryset = base_queryset.filter(
+            candidates = base_queryset.filter(
                 Q(show_type="") | Q(language="") | Q(tvmaze_status="") | Q(popularity__isnull=True),
                 tvmaze_metadata_checked_at__isnull=True,
             )
         else:
-            queryset = base_queryset
-        queryset = queryset.order_by("pk")
+            candidates = base_queryset
+        skipped = 0 if options["force"] else base_queryset.exclude(pk__in=candidates.values("pk")).count()
+        queryset = candidates.order_by("pk")
         if options["limit"]:
             queryset = queryset[:options["limit"]]
 
@@ -56,7 +57,7 @@ class Command(BaseCommand):
                         break
                 if attempt < options["retries"]:
                     # 429 and temporary failures are retried without ending the batch.
-                    time.sleep(max(self.REQUEST_INTERVAL_SECONDS * attempt, 2 if error and error.status == 429 else 0))
+                    time.sleep(max(self.REQUEST_INTERVAL_SECONDS * attempt, 5 * attempt if error and error.status == 429 else 0))
             if not payload:
                 if error and error.status == 404:
                     if not options["dry_run"]:
@@ -98,7 +99,7 @@ class Command(BaseCommand):
             if processed < total:
                 time.sleep(self.REQUEST_INTERVAL_SECONDS)
 
-        message = f"Processed {processed}; updated {updated}; unchanged {unchanged}; not_found {not_found}; failed {failed}."
+        message = f"Processed {processed}; updated {updated}; unchanged {unchanged}; skipped {skipped}; not_found {not_found}; failed {failed}."
         if options["dry_run"]:
             message += " Dry run: no records were saved."
         self.stdout.write(self.style.SUCCESS(message))
