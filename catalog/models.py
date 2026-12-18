@@ -36,6 +36,8 @@ class Show(models.Model):
     language = models.CharField(max_length=80, blank=True, help_text="Primary language reported by TVmaze.")
     tvmaze_status = models.CharField(max_length=40, blank=True, help_text="TVmaze lifecycle status, such as Running or Ended.")
     popularity = models.FloatField(null=True, blank=True, help_text="TVmaze popularity weight used for catalog ranking.")
+    tvmaze_metadata_checked_at = models.DateTimeField(null=True, blank=True, help_text="When TVmaze metadata was last checked.")
+    tvmaze_metadata_error = models.CharField(max_length=80, blank=True, help_text="Last terminal TVmaze metadata result, such as not_found.")
     external_rating = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
     network = models.CharField(max_length=120, blank=True)
     genres = models.ManyToManyField(Genre, blank=True)

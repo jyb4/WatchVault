@@ -1,0 +1,80 @@
+WatchVault QA — TVmaze Metadata Backfill Commands
+=================================================
+
+1. Connect to the server
+------------------------
+ssh deploy@157.230.175.161
+cd /home/deploy/WatchVault-qa
+
+
+1a. Create and verify a QA database backup before backfill
+----------------------------------------------------------
+mkdir -p ~/backups/watchvault-qa
+backup=~/backups/watchvault-qa/watchvault-qa-$(date +%Y%m%d-%H%M%S).dump
+sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > "$backup"
+test -s "$backup" && echo "Backup created: $backup"
+sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging exec -T db pg_restore -l < "$backup" | head
+sha256sum "$backup"
+
+The backup is confirmed when the file is non-empty, pg_restore prints its
+archive table of contents, and sha256sum prints a checksum.
+
+
+1b. Restore the QA database from a backup (only if needed)
+----------------------------------------------------------
+# Replace the path with the backup file you created. This overwrites QA data.
+backup=~/backups/watchvault-qa/watchvault-qa-YYYYMMDD-HHMMSS.dump
+sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging stop web
+sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' < "$backup"
+sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging up -d web
+sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging exec -T web python manage.py check
+
+
+2. Apply database migrations
+----------------------------
+sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging exec -T web python manage.py migrate --noinput
+
+
+3. Preview five incomplete shows (does not save changes)
+--------------------------------------------------------
+sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging exec -T web python manage.py backfill_tvmaze_metadata --dry-run --limit 5
+
+
+4. Backfill five shows first (recommended test)
+------------------------------------------------
+sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging exec -T web python manage.py backfill_tvmaze_metadata --limit 5
+
+
+5. Backfill every incomplete TVmaze show
+-----------------------------------------
+sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging exec -T web python manage.py backfill_tvmaze_metadata
+
+The command is resumable. If the network or API fails, run the same command
+again later. Completed records are skipped; only records missing at least one
+metadata field are retried.
+
+
+6. Force-refresh all TVmaze shows later (optional)
+---------------------------------------------------
+sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging exec -T web python manage.py backfill_tvmaze_metadata --force
+
+
+7. Count shows by TVmaze type
+-----------------------------
+sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging exec -T web python manage.py shell -c "from catalog.models import Show; from django.db.models import Count; print(list(Show.objects.exclude(show_type='').values('show_type').annotate(total=Count('id')).order_by('-total')))"
+
+
+8. Optional: check incomplete TVmaze metadata records
+-----------------------------------------------------
+sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging exec -T web python manage.py shell -c "from catalog.models import Show; from django.db.models import Q; print(Show.objects.filter(source_name='TVmaze').filter(Q(show_type='') | Q(language='') | Q(tvmaze_status='') | Q(popularity__isnull=True)).count())"
+
+
+9. Show every incomplete record, its missing fields, and its outcome
+--------------------------------------------------------------------
+sudo docker compose --env-file .env.staging -f compose.production.yaml --project-name watchvault-staging exec -T web python manage.py report_tvmaze_metadata_gaps
+
+Outcome meanings:
+- not_checked: never successfully queried yet.
+- checked_no_value: TVmaze responded, but one or more fields were blank.
+- not_found: TVmaze returned HTTP 404; the record was removed or is unavailable.
+- rate_limited / temporary_failure: the latest attempt failed and will be retried on the next normal run.

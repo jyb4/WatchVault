@@ -16,6 +16,14 @@ from django.utils import timezone
 from .models import ExternalSearchCache, Genre, Show
 
 
+class TVmazeRequestError(Exception):
+    """An HTTP/network error with enough context for controlled backfills."""
+
+    def __init__(self, status=None, message="TVmaze request failed"):
+        self.status = status
+        super().__init__(message)
+
+
 def _plain_text(value):
     """Turn TVmaze's short HTML summaries into safe card text."""
     without_tags = re.sub(r"<[^>]+>", "", unescape(value or ""))
@@ -96,6 +104,21 @@ def fetch_show(source_id):
 
     cache.set(cache_key, show, timeout=3600)
     return show
+
+
+def fetch_show_strict(source_id):
+    """Fetch one show while preserving 404/429 status for batch jobs."""
+    request = Request(
+        f"{settings.TVMAZE_BASE_URL}/shows/{source_id}",
+        headers={"Accept": "application/json", "User-Agent": settings.TVMAZE_USER_AGENT},
+    )
+    try:
+        with urlopen(request, timeout=8) as response:
+            return json.load(response)
+    except HTTPError as error:
+        raise TVmazeRequestError(error.code, f"TVmaze returned HTTP {error.code}.") from error
+    except (URLError, TimeoutError, json.JSONDecodeError) as error:
+        raise TVmazeRequestError(message="TVmaze was temporarily unavailable.") from error
 
 
 def fetch_show_episodes(source_id):

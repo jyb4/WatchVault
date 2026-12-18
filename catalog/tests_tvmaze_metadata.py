@@ -5,7 +5,7 @@ from django.core.management import call_command
 from django.test import TestCase
 
 from .models import Show
-from .tvmaze import upsert_show
+from .tvmaze import TVmazeRequestError, upsert_show
 
 
 class TVmazeMetadataTests(TestCase):
@@ -21,7 +21,7 @@ class TVmazeMetadataTests(TestCase):
         self.assertEqual(show.popularity, 87.4)
 
     @patch("catalog.management.commands.backfill_tvmaze_metadata.time.sleep")
-    @patch("catalog.management.commands.backfill_tvmaze_metadata.fetch_show")
+    @patch("catalog.management.commands.backfill_tvmaze_metadata.fetch_show_strict")
     def test_backfill_updates_only_incomplete_records_and_is_resumable(self, fetch_show, _sleep):
         incomplete = Show.objects.create(title="Needs metadata", slug="needs-metadata", source_name="TVmaze", source_id="12")
         complete = Show.objects.create(title="Complete", slug="complete", source_name="TVmaze", source_id="13", show_type="Scripted", language="English", tvmaze_status="Ended", popularity=1)
@@ -31,12 +31,22 @@ class TVmazeMetadataTests(TestCase):
         incomplete.refresh_from_db()
         self.assertEqual(incomplete.show_type, "Animation")
         self.assertEqual(fetch_show.call_count, 1)
+        self.assertIsNotNone(incomplete.tvmaze_metadata_checked_at)
         self.assertEqual(Show.objects.get(pk=complete.pk).show_type, "Scripted")
 
-    @patch("catalog.management.commands.backfill_tvmaze_metadata.fetch_show")
+    @patch("catalog.management.commands.backfill_tvmaze_metadata.fetch_show_strict")
     def test_backfill_dry_run_does_not_save(self, fetch_show):
         show = Show.objects.create(title="Dry Run", slug="dry-run", source_name="TVmaze", source_id="14")
         fetch_show.return_value = {"id": 14, "name": "Dry Run", "type": "Documentary", "language": "English", "status": "Ended", "weight": 3, "image": {}, "genres": [], "rating": {}}
         call_command("backfill_tvmaze_metadata", "--dry-run", stdout=StringIO())
         show.refresh_from_db()
         self.assertEqual(show.show_type, "")
+
+    @patch("catalog.management.commands.backfill_tvmaze_metadata.fetch_show_strict")
+    def test_backfill_marks_not_found_without_crashing(self, fetch_show):
+        show = Show.objects.create(title="Gone", slug="gone", source_name="TVmaze", source_id="404")
+        fetch_show.side_effect = TVmazeRequestError(404, "TVmaze returned HTTP 404.")
+        call_command("backfill_tvmaze_metadata", stdout=StringIO(), stderr=StringIO())
+        show.refresh_from_db()
+        self.assertEqual(show.tvmaze_metadata_error, "not_found")
+        self.assertIsNotNone(show.tvmaze_metadata_checked_at)

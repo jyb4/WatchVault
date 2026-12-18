@@ -4,9 +4,10 @@ import time
 
 from django.core.management.base import BaseCommand
 from django.db.models import Q
+from django.utils import timezone
 
 from catalog.models import Show
-from catalog.tvmaze import fetch_show, upsert_show
+from catalog.tvmaze import TVmazeRequestError, fetch_show_strict, upsert_show
 
 
 class Command(BaseCommand):
@@ -27,28 +28,50 @@ class Command(BaseCommand):
         if options["retries"] < 1:
             raise ValueError("--retries must be at least 1.")
 
-        queryset = Show.objects.filter(source_name="TVmaze").exclude(source_id__isnull=True).exclude(source_id="")
+        base_queryset = Show.objects.filter(source_name="TVmaze").exclude(source_id__isnull=True).exclude(source_id="")
         if not options["force"]:
-            queryset = queryset.filter(
-                Q(show_type="") | Q(language="") | Q(tvmaze_status="") | Q(popularity__isnull=True)
+            queryset = base_queryset.filter(
+                Q(show_type="") | Q(language="") | Q(tvmaze_status="") | Q(popularity__isnull=True),
+                tvmaze_metadata_checked_at__isnull=True,
             )
+        else:
+            queryset = base_queryset
         queryset = queryset.order_by("pk")
         if options["limit"]:
             queryset = queryset[:options["limit"]]
 
-        processed = updated = failed = 0
+        processed = updated = unchanged = not_found = failed = 0
+        total = queryset.count()
         for show in queryset.iterator():
             processed += 1
             payload = None
+            error = None
             for attempt in range(1, options["retries"] + 1):
-                payload = fetch_show(show.source_id)
-                if payload:
+                try:
+                    payload = fetch_show_strict(show.source_id)
                     break
+                except TVmazeRequestError as request_error:
+                    error = request_error
+                    if request_error.status == 404:
+                        break
                 if attempt < options["retries"]:
-                    time.sleep(self.REQUEST_INTERVAL_SECONDS * attempt)
+                    # 429 and temporary failures are retried without ending the batch.
+                    time.sleep(max(self.REQUEST_INTERVAL_SECONDS * attempt, 2 if error and error.status == 429 else 0))
             if not payload:
+                if error and error.status == 404:
+                    if not options["dry_run"]:
+                        show.tvmaze_metadata_checked_at = timezone.now()
+                        show.tvmaze_metadata_error = "not_found"
+                        show.save(update_fields=["tvmaze_metadata_checked_at", "tvmaze_metadata_error", "updated_at"])
+                    not_found += 1
+                    self.stderr.write(self.style.WARNING(f"No TVmaze record for {show.pk} ({show.title}); marked not_found."))
+                    continue
                 failed += 1
-                self.stderr.write(self.style.WARNING(f"Skipped {show.pk} ({show.title}): TVmaze unavailable."))
+                reason = "rate_limited" if error and error.status == 429 else "temporary_failure"
+                if not options["dry_run"]:
+                    show.tvmaze_metadata_error = reason
+                    show.save(update_fields=["tvmaze_metadata_error", "updated_at"])
+                self.stderr.write(self.style.WARNING(f"Failed {show.pk} ({show.title}): {reason}; it will be retried next run."))
                 continue
 
             values = {
@@ -63,16 +86,19 @@ class Command(BaseCommand):
             elif changed:
                 # upsert preserves editorial placement and all existing imports.
                 upsert_show(payload, publish=show.status == Show.Status.PUBLISHED)
+                Show.objects.filter(pk=show.pk).update(tvmaze_metadata_checked_at=timezone.now(), tvmaze_metadata_error="")
                 updated += 1
                 self.stdout.write(self.style.SUCCESS(f"Updated {show.pk}: {show.title}"))
             else:
+                Show.objects.filter(pk=show.pk).update(tvmaze_metadata_checked_at=timezone.now(), tvmaze_metadata_error="")
+                unchanged += 1
                 self.stdout.write(f"Unchanged {show.pk}: {show.title}")
 
             # Each save is independent, so re-running automatically continues with incomplete rows.
-            if processed < queryset.count():
+            if processed < total:
                 time.sleep(self.REQUEST_INTERVAL_SECONDS)
 
-        message = f"Processed {processed}; updated {updated}; failed {failed}."
+        message = f"Processed {processed}; updated {updated}; unchanged {unchanged}; not_found {not_found}; failed {failed}."
         if options["dry_run"]:
             message += " Dry run: no records were saved."
         self.stdout.write(self.style.SUCCESS(message))
