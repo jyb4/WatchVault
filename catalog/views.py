@@ -18,7 +18,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 from django.views.generic import DetailView, ListView, TemplateView
 from pgvector.django import CosineDistance
-from .models import SearchIndexEntry, Show, ShowEmbedding, TasteProfile, WatchlistItem
+from .models import Genre, SearchIndexEntry, Show, ShowEmbedding, TasteProfile, WatchlistItem
 from .forms import WatchVaultSignupForm
 from .rag import EmbeddingError, create_embedding, create_guide_answer, interpret_discovery_query
 from .tvmaze import fetch_show, fetch_show_episodes, search_shows as search_tvmaze_shows, upsert_show
@@ -777,6 +777,33 @@ class V2ShowDetailView(ShowDetailView):
             None,
         )
         context["v2_episode_group"] = initial_group
+        return context
+
+
+class V2DiscoverView(ListView):
+    """V2-native browsing page backed only by published WatchVault records."""
+
+    template_name = "catalog/discover_v2.html"
+    context_object_name = "shows"
+    paginate_by = 30
+
+    def get_queryset(self):
+        query = self.request.GET.get("q", "").strip()
+        genre = self.request.GET.get("genre", "").strip()
+        shows = Show.objects.filter(status=Show.Status.PUBLISHED).prefetch_related("genres")
+        if query:
+            shows = shows.filter(Q(title__icontains=query) | Q(synopsis__icontains=query))
+        if genre:
+            shows = shows.filter(genres__name__iexact=genre)
+        return shows.distinct().order_by("-external_rating", "-latest_episode_airdate", "title")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["is_concierge"] = True
+        context["v2_active"] = "discover"
+        context["query"] = self.request.GET.get("q", "").strip()
+        context["selected_genre"] = self.request.GET.get("genre", "").strip()
+        context["genres"] = Genre.objects.filter(show__status=Show.Status.PUBLISHED).distinct().order_by("name")[:12]
         return context
 
 

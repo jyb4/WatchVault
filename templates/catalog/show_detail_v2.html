@@ -1,14 +1,10 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}{{ show.title }} | WatchVault Concierge{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/concierge.css' %}">{% endblock %}
+{% block extra_head %}<script src="https://cdn.tailwindcss.com"></script><script>tailwind.config={theme:{extend:{fontFamily:{serif:['"Instrument Serif"','Georgia','serif'],sans:['"Plus Jakarta Sans"','system-ui','sans-serif'],mono:['"JetBrains Mono"','monospace']}}}};</script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="{% static 'css/concierge.css' %}">{% endblock %}
 {% block content %}
-<main class="v2-detail-app concierge-app" data-concierge-theme="rosewood">
-  <aside class="concierge-rail v2-detail-rail" aria-label="WatchVault navigation">
-    <div class="rail-top"><div class="rail-brand-row"><a class="rail-brand" href="{% url 'home' %}"><span class="rail-diamond" aria-hidden="true"></span><span>WatchVault</span><small>V2</small></a></div>
-      <nav class="rail-navigation"><a class="is-active" href="{% url 'home' %}"><span aria-hidden="true">←</span> Back to Concierge</a>{% if user.is_authenticated %}<a href="{% url 'v2-watchlist' %}"><span aria-hidden="true">□</span> Watch Vault</a>{% endif %}</nav>
-    </div>
-  </aside>
+<main id="watchvault-concierge" class="v2-detail-app concierge-app" data-theme="rosewood">
+  {% include "catalog/partials/v2_rail.html" with v2_active="" %}
   <section class="v2-detail-workspace">
     <header class="workspace-status"><span><i></i> Show profile · WatchVault catalog</span><a href="{% url 'home' %}">Back to chat</a></header>
     <article class="v2-show-profile">

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Discover | WatchVault V2{% endblock %}
+{% block extra_head %}<script src="https://cdn.tailwindcss.com"></script><script>tailwind.config={theme:{extend:{fontFamily:{serif:['"Instrument Serif"','Georgia','serif'],sans:['"Plus Jakarta Sans"','system-ui','sans-serif'],mono:['"JetBrains Mono"','monospace']}}}};</script><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="{% static 'css/concierge.css' %}">{% endblock %}
+{% block content %}
+<main id="watchvault-concierge" class="v2-discover-app" data-theme="rosewood">
+  {% include "catalog/partials/v2_rail.html" with v2_active="discover" %}
+  <section class="v2-discover-workspace">
+    <header class="v2-page-status"><span><i></i> Published WatchVault catalog</span><a href="{% url 'home' %}">Ask concierge</a></header>
+    <div class="v2-discover-content"><p class="v2-eyebrow">DISCOVER</p><h1>Find your next <em>favorite.</em></h1><p class="v2-discover-intro">Browse the real shows already inside WatchVault, then open a profile or let the concierge decide.</p>
+      <form class="v2-discover-search" method="get"><label for="v2-discover-q">Search the catalog</label><div><input id="v2-discover-q" name="q" value="{{ query }}" placeholder="Search titles or descriptions..."><button type="submit">Search</button></div></form>
+      <div class="v2-filter-row"><a href="{% url 'v2-discover' %}" class="{% if not selected_genre %}is-active{% endif %}">All</a>{% for genre in genres %}<a href="?{% if query %}q={{ query|urlencode }}&amp;{% endif %}genre={{ genre.name|urlencode }}" class="{% if selected_genre == genre.name %}is-active{% endif %}">{{ genre.name }}</a>{% endfor %}</div>
+      <div class="v2-discover-grid">{% for show in shows %}<article class="v2-discover-card"><header><span><i></i>{% if show.external_rating %}{{ show.external_rating|floatformat:1 }} rating{% else %}Catalog record{% endif %}</span><small>{% if show.premiered_on %}{{ show.premiered_on|date:"Y" }}{% endif %}</small></header><div class="v2-discover-card-main"><a class="v2-discover-poster" href="{% url 'v2-show-detail' show.slug %}">{% if show.poster_url %}<img src="{{ show.poster_url }}" alt="Poster for {{ show.title }}" loading="lazy">{% else %}<span>{{ show.title|slice:":1" }}</span>{% endif %}</a><div><h2><a href="{% url 'v2-show-detail' show.slug %}">{{ show.title }}</a></h2><p class="v2-card-meta">{% for genre in show.genres.all %}{{ genre.name }}{% if not forloop.last %} · {% endif %}{% empty %}TV series{% endfor %}</p><p class="v2-card-summary">{{ show.synopsis|default:"A WatchVault catalog record."|striptags|truncatechars:150 }}</p></div></div><footer><a href="{% url 'v2-show-detail' show.slug %}">Open profile</a><a href="{% url 'home' %}">Ask Concierge</a></footer></article>{% empty %}<div class="v2-empty-state"><h2>No catalog matches yet.</h2><p>Try a broader title or clear the filters.</p><a href="{% url 'v2-discover' %}">Clear filters</a></div>{% endfor %}</div>
+    </div>
+  </section>
+</main>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/concierge-theme.js' %}" defer></script>{% endblock %}
