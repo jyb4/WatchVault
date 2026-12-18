@@ -1,0 +1,42 @@
+from io import StringIO
+from unittest.mock import patch
+
+from django.core.management import call_command
+from django.test import TestCase
+
+from .models import Show
+from .tvmaze import upsert_show
+
+
+class TVmazeMetadataTests(TestCase):
+    def test_upsert_persists_tvmaze_metadata(self):
+        show, _ = upsert_show({
+            "id": 42, "name": "Metadata Show", "type": "Scripted", "language": "English",
+            "status": "Running", "weight": 87.4, "image": {}, "genres": [], "rating": {},
+        }, publish=True)
+        show.refresh_from_db()
+        self.assertEqual(show.show_type, "Scripted")
+        self.assertEqual(show.language, "English")
+        self.assertEqual(show.tvmaze_status, "Running")
+        self.assertEqual(show.popularity, 87.4)
+
+    @patch("catalog.management.commands.backfill_tvmaze_metadata.time.sleep")
+    @patch("catalog.management.commands.backfill_tvmaze_metadata.fetch_show")
+    def test_backfill_updates_only_incomplete_records_and_is_resumable(self, fetch_show, _sleep):
+        incomplete = Show.objects.create(title="Needs metadata", slug="needs-metadata", source_name="TVmaze", source_id="12")
+        complete = Show.objects.create(title="Complete", slug="complete", source_name="TVmaze", source_id="13", show_type="Scripted", language="English", tvmaze_status="Ended", popularity=1)
+        fetch_show.return_value = {"id": 12, "name": "Needs metadata", "type": "Animation", "language": "Japanese", "status": "Running", "weight": 42, "image": {}, "genres": [], "rating": {}}
+
+        call_command("backfill_tvmaze_metadata", stdout=StringIO())
+        incomplete.refresh_from_db()
+        self.assertEqual(incomplete.show_type, "Animation")
+        self.assertEqual(fetch_show.call_count, 1)
+        self.assertEqual(Show.objects.get(pk=complete.pk).show_type, "Scripted")
+
+    @patch("catalog.management.commands.backfill_tvmaze_metadata.fetch_show")
+    def test_backfill_dry_run_does_not_save(self, fetch_show):
+        show = Show.objects.create(title="Dry Run", slug="dry-run", source_name="TVmaze", source_id="14")
+        fetch_show.return_value = {"id": 14, "name": "Dry Run", "type": "Documentary", "language": "English", "status": "Ended", "weight": 3, "image": {}, "genres": [], "rating": {}}
+        call_command("backfill_tvmaze_metadata", "--dry-run", stdout=StringIO())
+        show.refresh_from_db()
+        self.assertEqual(show.show_type, "")

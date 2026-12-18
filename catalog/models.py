@@ -32,6 +32,10 @@ class Show(models.Model):
         help_text="Smaller TVmaze artwork used in compact cards and rails.",
     )
     premiered_on = models.DateField(null=True, blank=True)
+    show_type = models.CharField(max_length=40, blank=True, help_text="TVmaze show type, such as Scripted or Animation.")
+    language = models.CharField(max_length=80, blank=True, help_text="Primary language reported by TVmaze.")
+    tvmaze_status = models.CharField(max_length=40, blank=True, help_text="TVmaze lifecycle status, such as Running or Ended.")
+    popularity = models.FloatField(null=True, blank=True, help_text="TVmaze popularity weight used for catalog ranking.")
     external_rating = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
     network = models.CharField(max_length=120, blank=True)
     genres = models.ManyToManyField(Genre, blank=True)
