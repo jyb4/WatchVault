@@ -2,6 +2,7 @@ from django.conf import settings
 from django.contrib.postgres.indexes import GinIndex
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.db.models.functions import Trim
 from django.utils import timezone
 from django.urls import reverse
 from pgvector.django import VectorField
@@ -16,6 +17,44 @@ class Genre(models.Model):
 
     def __str__(self):
         return self.name
+
+
+DEFAULT_CATALOG_VISIBLE_SHOW_TYPES = ("Scripted", "Animation", "Documentary")
+CATALOG_PLACEHOLDER_SUMMARY = "A WatchVault catalog record."
+
+
+def catalog_visible_show_types(allowed_types=None):
+    """Resolve the configurable discovery type allow-list."""
+    return tuple(
+        allowed_types
+        if allowed_types is not None
+        else getattr(settings, "CATALOG_VISIBLE_SHOW_TYPES", DEFAULT_CATALOG_VISIBLE_SHOW_TYPES)
+    )
+
+
+class ShowQuerySet(models.QuerySet):
+    """Database-level eligibility rules for public discovery surfaces."""
+
+    def catalog_visible(self, allowed_types=None):
+        """Return polished, published shows suitable for discovery and recommendations."""
+        show_types = catalog_visible_show_types(allowed_types)
+        if not show_types:
+            return self.none()
+        return (
+            self.filter(
+                status=Show.Status.PUBLISHED,
+                poster_url__gt="",
+                premiered_on__isnull=False,
+                show_type__in=show_types,
+            )
+            .annotate(_catalog_summary=Trim("synopsis"))
+            .exclude(_catalog_summary="")
+            .exclude(_catalog_summary=CATALOG_PLACEHOLDER_SUMMARY)
+        )
+
+
+class ShowManager(models.Manager.from_queryset(ShowQuerySet)):
+    pass
 
 
 class Show(models.Model):
@@ -89,6 +128,8 @@ class Show(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    objects = ShowManager()
 
     class Meta:
         ordering = ["title"]

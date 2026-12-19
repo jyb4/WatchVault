@@ -209,6 +209,18 @@ def _guide_search_plan(query, context_query):
     return query, "new"
 
 
+def _concierge_candidate_shows(user, scope):
+    """Keep public recommendations curated without hiding a member's own Vault."""
+    if scope == "watchlist":
+        return Show.objects.filter(saved_by__user=user).distinct()
+    if scope == "watching":
+        return Show.objects.filter(
+            saved_by__user=user,
+            saved_by__status=WatchlistItem.Status.WATCHING,
+        ).distinct()
+    return Show.objects.catalog_visible()
+
+
 def _guide_response_for(user, query, context_query="", shown_ids=None, preference_context="", scope=""):
     """Build a guarded, catalog-only AI Guide response for one member."""
     matches = []
@@ -237,14 +249,9 @@ def _guide_response_for(user, query, context_query="", shown_ids=None, preferenc
                 if preference_context and mode == "new":
                     search_query = f"{search_query}. Viewer taste: {preference_context}"
                 query_embedding = create_embedding(search_query)
-                embedding_queryset = ShowEmbedding.objects.filter(show__status=Show.Status.PUBLISHED)
-                if scope == "watchlist":
-                    embedding_queryset = embedding_queryset.filter(show__saved_by__user=user).distinct()
-                elif scope == "watching":
-                    embedding_queryset = embedding_queryset.filter(
-                        show__saved_by__user=user,
-                        show__saved_by__status=WatchlistItem.Status.WATCHING,
-                    ).distinct()
+                embedding_queryset = ShowEmbedding.objects.filter(
+                    show__in=_concierge_candidate_shows(user, scope)
+                )
                 required_genres = _requested_guide_genres(
                     context_query if mode != "new" else search_query
                 )
@@ -588,19 +595,14 @@ class HomeView(ListView):
     context_object_name = "featured_shows"
 
     def get_queryset(self):
-        return self._homepage_ready().filter(
-            status=Show.Status.PUBLISHED,
-            featured_on_home=True,
-        ).order_by("-editorial_priority", F("external_rating").desc(nulls_last=True), "title")[:5]
+        return self._homepage_ready().filter(featured_on_home=True).order_by(
+            "-editorial_priority", F("external_rating").desc(nulls_last=True), "title"
+        )[:5]
 
     @staticmethod
     def _homepage_ready():
-        """Only use complete, poster-ready records in visual homepage placements."""
-        return Show.objects.filter(
-            status=Show.Status.PUBLISHED,
-            poster_url__gt="",
-            synopsis__gt="",
-        ).prefetch_related("genres")
+        """Use the shared public-catalog eligibility rules for homepage placements."""
+        return Show.objects.catalog_visible().prefetch_related("genres")
 
     @staticmethod
     def _decorate_up_next_item(item):
@@ -693,7 +695,7 @@ class ShowListView(ListView):
     context_object_name = "shows"
 
     def get_queryset(self):
-        shows = Show.objects.filter(status=Show.Status.PUBLISHED).prefetch_related("genres")
+        shows = Show.objects.catalog_visible().prefetch_related("genres")
         query = self.request.GET.get("q", "").strip()
         if query:
             shows = shows.filter(Q(title__icontains=query) | Q(synopsis__icontains=query) | Q(network__icontains=query) | Q(genres__name__icontains=query)).distinct()
@@ -790,7 +792,7 @@ class V2DiscoverView(ListView):
     def get_queryset(self):
         query = self.request.GET.get("q", "").strip()
         genre = self.request.GET.get("genre", "").strip()
-        shows = Show.objects.filter(status=Show.Status.PUBLISHED).prefetch_related("genres")
+        shows = Show.objects.catalog_visible().prefetch_related("genres")
         if query:
             shows = shows.filter(Q(title__icontains=query) | Q(synopsis__icontains=query))
         if genre:
@@ -803,7 +805,9 @@ class V2DiscoverView(ListView):
         context["v2_active"] = "discover"
         context["query"] = self.request.GET.get("q", "").strip()
         context["selected_genre"] = self.request.GET.get("genre", "").strip()
-        context["genres"] = Genre.objects.filter(show__status=Show.Status.PUBLISHED).distinct().order_by("name")[:12]
+        context["genres"] = Genre.objects.filter(
+            show__in=Show.objects.catalog_visible()
+        ).distinct().order_by("name")[:12]
         return context
 
 

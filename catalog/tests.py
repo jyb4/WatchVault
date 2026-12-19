@@ -123,7 +123,11 @@ class CatalogVisibilityTests(TestCase):
         self.assertNotContains(response, "Unpublished Show")
 
     def test_published_show_is_visible_in_public_catalog(self):
-        Show.objects.create(title="Published Show", slug="published-show", status=Show.Status.PUBLISHED)
+        Show.objects.create(
+            title="Published Show", slug="published-show", status=Show.Status.PUBLISHED,
+            poster_url="https://example.com/published.jpg", synopsis="A complete catalog summary.",
+            premiered_on=date(2024, 1, 1), show_type="Scripted",
+        )
         response = self.client.get(reverse("show-list"))
         self.assertContains(response, "Published Show")
 
@@ -141,7 +145,11 @@ class CatalogVisibilityTests(TestCase):
     @patch("catalog.views.search_tvmaze_shows", return_value=[])
     def test_catalog_search_matches_a_genre(self, _tvmaze_search):
         genre = Genre.objects.create(name="Science-Fiction", slug="science-fiction")
-        show = Show.objects.create(title="The Signal", slug="the-signal", status=Show.Status.PUBLISHED)
+        show = Show.objects.create(
+            title="The Signal", slug="the-signal", status=Show.Status.PUBLISHED,
+            poster_url="https://example.com/signal.jpg", synopsis="A complete catalog summary.",
+            premiered_on=date(2024, 1, 1), show_type="Scripted",
+        )
         show.genres.add(genre)
         self.assertContains(self.client.get(reverse("show-list"), {"q": "science"}), "The Signal")
 
@@ -577,6 +585,7 @@ class CatalogVisibilityTests(TestCase):
                 homepage_discover=number >= 11,
                 editorial_priority=18 - number,
                 poster_url=f"https://example.com/{number}.jpg", synopsis="A complete show.",
+                premiered_on=date(2024, 1, 1), show_type="Scripted",
             )
 
         response = self.client.get(reverse("discover"))
@@ -597,12 +606,12 @@ class CatalogVisibilityTests(TestCase):
         old_search = Show.objects.create(
             title="Old Search Result", slug="old-search-result", status=Show.Status.PUBLISHED,
             poster_url="https://example.com/old.jpg", synopsis="An old show searched today.",
-            premiered_on=date(1994, 1, 1), import_updated_at=timezone.now(),
+            premiered_on=date(1994, 1, 1), show_type="Scripted", import_updated_at=timezone.now(),
         )
         recent_release = Show.objects.create(
             title="Actually Recent", slug="actually-recent", status=Show.Status.PUBLISHED,
             poster_url="https://example.com/recent.jpg", synopsis="A show with a recently aired episode.",
-            latest_episode_airdate=timezone.localdate(),
+            premiered_on=date(2024, 1, 1), show_type="Scripted", latest_episode_airdate=timezone.localdate(),
         )
 
         response = self.client.get(reverse("discover"))
