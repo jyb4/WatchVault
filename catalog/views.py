@@ -28,7 +28,7 @@ from .rag import (
     interpret_discovery_query, show_document,
 )
 from .tvmaze import (
-    fetch_show, fetch_show_episodes, search_discover_shows,
+    discover_search_cache_key, fetch_show, fetch_show_episodes, search_discover_shows,
     search_shows as search_tvmaze_shows, upsert_show,
 )
 
@@ -623,7 +623,7 @@ def _v2_tvmaze_rate_allowed():
 def _v2_external_search_results(query, *, limit=5):
     """TVmaze supplements local title hits; outages intentionally return no extras."""
     normalized_query = " ".join(query.casefold().split())
-    cached = cache.get(f"tvmaze-v2-discover-v1-{normalized_query}")
+    cached = cache.get(discover_search_cache_key(normalized_query))
     if len(query) < 2 or (cached is None and not _v2_tvmaze_rate_allowed()):
         return []
     try:

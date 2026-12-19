@@ -2,6 +2,7 @@
 
 import json
 import re
+import hashlib
 from datetime import date, timedelta
 from html import unescape
 from urllib.error import HTTPError, URLError
@@ -95,7 +96,7 @@ def search_discover_shows(query):
     normalized_query = " ".join((query or "").casefold().split())
     if not normalized_query:
         return []
-    cache_key = f"tvmaze-v2-discover-v1-{normalized_query}"
+    cache_key = discover_search_cache_key(normalized_query)
     cached_results = cache.get(cache_key)
     if cached_results is not None:
         return cached_results
@@ -130,6 +131,12 @@ def search_discover_shows(query):
         )
     cache.set(cache_key, results, timeout=600)
     return results
+
+
+def discover_search_cache_key(normalized_query):
+    """Use a compact cache-safe key while keeping query text out of shared keys."""
+    digest = hashlib.sha256(normalized_query.encode("utf-8")).hexdigest()
+    return f"tvmaze-v2-discover-v1-{digest}"
 
 
 def fetch_show(source_id):
