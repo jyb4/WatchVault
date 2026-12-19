@@ -31,7 +31,7 @@ class V2DiscoverSearchTests(TestCase):
         make_show("The Flash", "the-flash", popularity=999)
         make_show("Flash", "flash", popularity=1)
 
-        response = self.client.get(reverse("v2-discover-local-search"), {"q": "flash"})
+        response = self.client.get(reverse("v2-discover-local-search"), {"q": "flash"}, secure=True)
 
         self.assertEqual(
             [item["title"] for item in response.json()["results"]],
@@ -44,7 +44,7 @@ class V2DiscoverSearchTests(TestCase):
             premiered_on=None, show_type="News",
         )
 
-        response = self.client.get(reverse("v2-discover-local-search"), {"q": "hidden"})
+        response = self.client.get(reverse("v2-discover-local-search"), {"q": "hidden"}, secure=True)
 
         self.assertEqual(response.json()["results"][0]["title"], "Hidden News Hour")
 
@@ -56,8 +56,8 @@ class V2DiscoverSearchTests(TestCase):
             {"id": "2", "title": "Flashpoint", "premiered": "2011-01-01", "poster_url": ""},
         ]
 
-        local = self.client.get(reverse("v2-discover-local-search"), {"q": "flash"}).json()["results"]
-        external = self.client.get(reverse("v2-discover-tvmaze-search"), {"q": "flash"}).json()["results"]
+        local = self.client.get(reverse("v2-discover-local-search"), {"q": "flash"}, secure=True).json()["results"]
+        external = self.client.get(reverse("v2-discover-tvmaze-search"), {"q": "flash"}, secure=True).json()["results"]
 
         self.assertEqual([item["title"] for item in local], ["The Flash"])
         self.assertEqual([item["title"] for item in external], ["Flashpoint"])
@@ -67,8 +67,8 @@ class V2DiscoverSearchTests(TestCase):
     def test_tvmaze_failure_degrades_to_an_empty_supplement(self, _search):
         make_show("The Flash", "the-flash")
 
-        local = self.client.get(reverse("v2-discover-local-search"), {"q": "flash"})
-        external = self.client.get(reverse("v2-discover-tvmaze-search"), {"q": "flash"})
+        local = self.client.get(reverse("v2-discover-local-search"), {"q": "flash"}, secure=True)
+        external = self.client.get(reverse("v2-discover-tvmaze-search"), {"q": "flash"}, secure=True)
 
         self.assertEqual(local.json()["results"][0]["title"], "The Flash")
         self.assertEqual(external.status_code, 200)
@@ -88,7 +88,7 @@ class V2DiscoverSearchTests(TestCase):
 
     @patch("catalog.views.search_discover_shows", side_effect=TimeoutError)
     def test_tvmaze_timeout_degrades_gracefully(self, _search):
-        response = self.client.get(reverse("v2-discover-tvmaze-search"), {"q": "flash"})
+        response = self.client.get(reverse("v2-discover-tvmaze-search"), {"q": "flash"}, secure=True)
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["results"], [])
 
@@ -101,5 +101,5 @@ class V2DiscoverSearchTests(TestCase):
             "id": 456, "name": "A New Result", "summary": "<p>Summary</p>",
             "image": {}, "genres": [], "rating": {},
         }):
-            response = self.client.get(reverse("v2-source-show", args=[456]))
+            response = self.client.get(reverse("v2-source-show", args=[456]), secure=True)
         self.assertRedirects(response, reverse("v2-show-detail", args=["a-new-result-456"]), fetch_redirect_response=False)

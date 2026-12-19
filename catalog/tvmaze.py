@@ -95,7 +95,7 @@ def search_discover_shows(query):
     normalized_query = " ".join((query or "").casefold().split())
     if not normalized_query:
         return []
-    cache_key = f"tvmaze-v2-discover:v1:{normalized_query}"
+    cache_key = f"tvmaze-v2-discover-v1-{normalized_query}"
     cached_results = cache.get(cache_key)
     if cached_results is not None:
         return cached_results
