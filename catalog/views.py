@@ -341,7 +341,11 @@ def _guide_response_for(user, query, context_query="", shown_ids=None, preferenc
                 if preference_context and mode == "new":
                     search_query = f"{search_query}. Viewer taste: {preference_context}"
                 reference_show, reference_text, reference_embedding = _like_reference(query)
-                query_embedding = reference_embedding or create_embedding(reference_text or search_query)
+                query_embedding = (
+                    reference_embedding
+                    if reference_embedding is not None
+                    else create_embedding(reference_text or search_query)
+                )
                 required_genres = _requested_guide_genres(
                     context_query if mode != "new" else search_query
                 )
