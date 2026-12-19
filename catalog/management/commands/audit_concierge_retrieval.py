@@ -2,7 +2,7 @@
 
 from django.core.management.base import BaseCommand
 
-from catalog.views import _hybrid_concierge_candidates
+from catalog.views import _hybrid_concierge_candidates, _requested_guide_genres
 
 
 PROMPTS = (
@@ -26,7 +26,9 @@ class Command(BaseCommand):
         self.stdout.write("MODE=keyword-only; EMBEDDING_CALLS=0; CHAT_COMPLETION_CALLS=0")
         for prompt in PROMPTS:
             self.stdout.write(f"\nPROMPT: {prompt}")
-            matches = _hybrid_concierge_candidates(None, "", prompt, None)[:5]
+            matches = _hybrid_concierge_candidates(
+                None, "", prompt, None, required_genres=_requested_guide_genres(prompt),
+            )[:5]
             if not matches:
                 self.stdout.write("  (no keyword candidates)")
                 continue

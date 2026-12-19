@@ -45,7 +45,7 @@ CONCIERGE_RRF_OFFSET = 40
 CONCIERGE_KEYWORD_STOPWORDS = {
     "a", "an", "and", "about", "for", "from", "i", "in", "is", "it", "like", "me", "my",
     "of", "on", "please", "recommend", "recommendation", "show", "shows", "something", "that",
-    "the", "to", "tv", "want", "with",
+    "the", "to", "tv", "two", "under", "want", "with",
 }
 CONCIERGE_CONSTRAINT_PHRASES = (
     "time travel", "vending machine", "haunted house", "space exploration",
@@ -378,10 +378,23 @@ def _hybrid_concierge_candidates(
             ),
             Value(0),
         )
+        # Preserve OR recall, but let an explicitly requested multi-word
+        # concept (for example "vending machine") outrank one isolated word.
+        phrase_bonus = sum(
+            (
+                Case(
+                    When(Q(title__icontains=phrase) | Q(synopsis__icontains=phrase), then=Value(2)),
+                    default=Value(0), output_field=IntegerField(),
+                )
+                for phrase in CONCIERGE_CONSTRAINT_PHRASES
+                if all(word in keyword_terms for word in phrase.split())
+            ),
+            Value(0),
+        )
         keyword_matches = list(
             shows.annotate(
                 keyword_rank=SearchRank(search_vector, search_query),
-                keyword_hits=keyword_hits,
+                keyword_hits=keyword_hits + phrase_bonus,
             )
             .filter(keyword_rank__gt=0)
             .prefetch_related("genres")
