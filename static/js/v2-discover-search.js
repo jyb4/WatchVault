@@ -1,65 +1,97 @@
 (() => {
   const form = document.querySelector("[data-v2-discover-search]");
   const input = document.querySelector("[data-v2-discover-input]");
-  const panel = document.querySelector("[data-v2-discover-live]");
-  const results = document.querySelector("[data-v2-discover-results]");
-  const status = document.querySelector("[data-v2-discover-status]");
-  if (!form || !input || !panel || !results || !status) return;
+  const grid = document.querySelector("[data-v2-discover-grid]");
+  const browseOnly = document.querySelectorAll("[data-v2-discover-browse-only]");
+  if (!form || !input || !grid) return;
 
   let timer;
   let localController;
   let tvmazeController;
   let localItems = [];
   let tvmazeItems = [];
+  const originalGrid = grid.innerHTML;
 
   const clear = () => {
     localItems = [];
     tvmazeItems = [];
-    panel.hidden = true;
-    results.replaceChildren();
+    grid.innerHTML = originalGrid;
+    browseOnly.forEach((element) => { element.hidden = false; });
   };
 
-  const render = () => {
+  const makeCard = (item) => {
+    const link = document.createElement("a");
+    link.className = "v2-discover-card";
+    link.href = item.url;
+    link.setAttribute("aria-label", "Open " + item.title + " profile");
+
+    const header = document.createElement("header");
+    const signal = document.createElement("span");
+    const dot = document.createElement("i");
+    signal.append(dot, document.createTextNode(item.source === "In WatchVault" ? "Catalog record" : "TVmaze result"));
+    const year = document.createElement("small");
+    const yearMatch = item.meta.match(/\b(\d{4})\b/);
+    year.textContent = yearMatch ? yearMatch[1] : "";
+    header.append(signal, year);
+
+    const main = document.createElement("div");
+    main.className = "v2-discover-card-main";
+    const poster = document.createElement("span");
+    poster.className = "v2-discover-poster";
+    if (item.poster) {
+      const image = document.createElement("img");
+      image.src = item.poster;
+      image.alt = "Poster for " + item.title;
+      image.loading = "lazy";
+      image.addEventListener("error", () => {
+        const fallback = document.createElement("span");
+        fallback.textContent = item.title.slice(0, 1);
+        image.replaceWith(fallback);
+      }, { once: true });
+      poster.append(image);
+    } else {
+      poster.textContent = item.title.slice(0, 1);
+    }
+    const copy = document.createElement("div");
+    const title = document.createElement("h2");
+    title.textContent = item.title;
+    const meta = document.createElement("p");
+    meta.className = "v2-card-meta";
+    meta.textContent = item.meta;
+    const summary = document.createElement("p");
+    summary.className = "v2-card-summary";
+    summary.textContent = item.source === "In WatchVault"
+      ? "A title from the WatchVault catalog."
+      : "A TVmaze title ready to open in WatchVault.";
+    copy.append(title, meta, summary);
+    main.append(poster, copy);
+    link.append(header, main);
+    return link;
+  };
+
+  const render = (isLoading = false) => {
     const seen = new Set();
     const items = [...localItems, ...tvmazeItems].filter((item) => {
-      const key = item.dedupe_key || `${item.source}:${item.title}`;
+      const key = item.dedupe_key || item.source + ":" + item.title;
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
     });
-    results.replaceChildren();
+    grid.replaceChildren();
     if (!items.length) {
-      results.textContent = "No title matches yet. Keep typing or try a different title.";
+      const empty = document.createElement("div");
+      empty.className = "v2-empty-state";
+      const heading = document.createElement("h2");
+      heading.textContent = isLoading ? "Searching title matches…" : "No title matches found.";
+      const message = document.createElement("p");
+      message.textContent = isLoading
+        ? "Checking WatchVault and TVmaze titles."
+        : "Try another title or clear the search to browse the catalog.";
+      empty.append(heading, message);
+      grid.append(empty);
       return;
     }
-    items.forEach((item) => {
-      const link = document.createElement("a");
-      link.className = "v2-live-search-result";
-      link.href = item.url;
-      const poster = document.createElement(item.poster ? "img" : "span");
-      if (item.poster) {
-        poster.src = item.poster;
-        poster.alt = `Poster for ${item.title}`;
-        poster.loading = "lazy";
-        poster.addEventListener("error", () => {
-          const fallback = document.createElement("span");
-          fallback.className = "v2-live-search-fallback";
-          fallback.textContent = item.title.slice(0, 1);
-          poster.replaceWith(fallback);
-        }, { once: true });
-      } else {
-        poster.className = "v2-live-search-fallback";
-        poster.textContent = item.title.slice(0, 1);
-      }
-      const copy = document.createElement("span");
-      const title = document.createElement("strong");
-      title.textContent = item.title;
-      const meta = document.createElement("small");
-      meta.textContent = `${item.meta} · ${item.source}`;
-      copy.append(title, meta);
-      link.append(poster, copy);
-      results.append(link);
-    });
+    items.forEach((item) => { grid.append(makeCard(item)); });
   };
 
   const request = async (url, controller) => {
@@ -81,21 +113,20 @@
     tvmazeController = new AbortController();
     const localSignal = localController;
     const tvmazeSignal = tvmazeController;
-    panel.hidden = false;
-    status.textContent = `TITLE MATCHES FOR “${query}”`;
+    browseOnly.forEach((element) => { element.hidden = true; });
     localItems = [];
     tvmazeItems = [];
-    results.textContent = "Searching titles…";
+    render(true);
     try {
-      // Local response gets first paint. TVmaze is supplemental and never blocks it.
-      localItems = await request(`/v2/discover/search/local/?q=${encodeURIComponent(query)}`, localSignal);
+      // Local cards render first. TVmaze cards are appended only after local results are visible.
+      localItems = await request("/v2/discover/search/local/?q=" + encodeURIComponent(query), localSignal);
       if (input.value.trim() !== query) return;
-      render();
+      render(true);
     } catch (error) {
-      if (error.name !== "AbortError") render();
+      if (error.name !== "AbortError") render(true);
     }
     try {
-      tvmazeItems = await request(`/v2/discover/search/tvmaze/?q=${encodeURIComponent(query)}`, tvmazeSignal);
+      tvmazeItems = await request("/v2/discover/search/tvmaze/?q=" + encodeURIComponent(query), tvmazeSignal);
       if (input.value.trim() !== query) return;
       render();
     } catch (error) {

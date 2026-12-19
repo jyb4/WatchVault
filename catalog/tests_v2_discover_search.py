@@ -48,6 +48,21 @@ class V2DiscoverSearchTests(TestCase):
 
         self.assertEqual(response.json()["results"][0]["title"], "Hidden News Hour")
 
+    def test_live_title_endpoint_returns_only_matching_results(self):
+        make_show("The Flash", "the-flash")
+        make_show("Unrelated Catalog Show", "unrelated-catalog-show")
+
+        response = self.client.get(reverse("v2-discover-local-search"), {"q": "flash"}, secure=True)
+
+        self.assertEqual([item["title"] for item in response.json()["results"]], ["The Flash"])
+
+    def test_discover_template_has_no_legacy_live_results_panel(self):
+        response = self.client.get(reverse("v2-discover"), secure=True)
+
+        self.assertContains(response, "data-v2-discover-grid")
+        self.assertNotContains(response, "data-v2-discover-live")
+        self.assertNotContains(response, "data-v2-discover-results")
+
     @patch("catalog.views.search_discover_shows")
     def test_local_and_tvmaze_results_are_merged_without_duplicates(self, tvmaze_search):
         make_show("The Flash", "the-flash", source_name="TVmaze", source_id="1")
