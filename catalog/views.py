@@ -3,11 +3,14 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.cache import cache
+import logging
 import re
 import hashlib
 from difflib import SequenceMatcher
 from datetime import timedelta
+from types import SimpleNamespace
 
+from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
 from django.db.models import F, Q
 from django.http import HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -20,11 +23,21 @@ from django.views.generic import DetailView, ListView, TemplateView
 from pgvector.django import CosineDistance
 from .models import Genre, SearchIndexEntry, Show, ShowEmbedding, TasteProfile, WatchlistItem
 from .forms import WatchVaultSignupForm
-from .rag import EmbeddingError, create_embedding, create_guide_answer, interpret_discovery_query
+from .rag import (
+    EmbeddingError, choose_guide_candidate, create_embedding, describe_external_show,
+    interpret_discovery_query, show_document,
+)
 from .tvmaze import fetch_show, fetch_show_episodes, search_shows as search_tvmaze_shows, upsert_show
 
 
 EPISODE_PAGE_SIZE = 25
+logger = logging.getLogger(__name__)
+
+CONCIERGE_VECTOR_LIMIT = 16
+CONCIERGE_KEYWORD_LIMIT = 16
+CONCIERGE_MIN_SIMILARITY = 0.30
+CONCIERGE_MIN_KEYWORD_RANK = 0.04
+CONCIERGE_RRF_OFFSET = 40
 
 
 class ConciergeView(TemplateView):
@@ -221,6 +234,85 @@ def _concierge_candidate_shows(user, scope):
     return Show.objects.catalog_visible()
 
 
+def _like_reference_title(query):
+    match = re.search(r"\b(?:something\s+)?(?:like|similar\s+to)\s+['\"“”]?(.+?)['\"“”]?[?.!]*$", query, re.I)
+    return match.group(1).strip()[:180] if match else ""
+
+
+def _like_reference(query):
+    """Resolve an in-catalog reference, or make one short external retrieval hint."""
+    title = _like_reference_title(query)
+    if not title:
+        return None, "", None
+    reference = Show.objects.catalog_visible().filter(title__iexact=title).first()
+    if reference is None:
+        reference = Show.objects.catalog_visible().filter(title__icontains=title).order_by(
+            F("popularity").desc(nulls_last=True), "title"
+        ).first()
+    if reference:
+        embedding = ShowEmbedding.objects.filter(show=reference).only("embedding", "source_text").first()
+        return reference, (embedding.source_text if embedding else show_document(reference)), (
+            embedding.embedding if embedding else None
+        )
+    return None, describe_external_show(title), None
+
+
+def _hybrid_concierge_candidates(
+    user, scope, query_text, query_embedding, exclude_show_ids=(), required_genres=()
+):
+    """Fuse bounded vector and literal-keyword candidate queries in PostgreSQL."""
+    shows = _concierge_candidate_shows(user, scope).exclude(pk__in=exclude_show_ids)
+    if required_genres:
+        genre_filter = Q()
+        for genre_name in required_genres:
+            genre_filter |= Q(genres__name__iexact=genre_name)
+        shows = shows.filter(genre_filter).distinct()
+    vector_matches = list(
+        ShowEmbedding.objects.filter(show__in=shows)
+        .select_related("show").prefetch_related("show__genres")
+        .annotate(distance=CosineDistance("embedding", query_embedding))
+        .filter(distance__lte=1 - CONCIERGE_MIN_SIMILARITY)
+        .order_by("distance")[:CONCIERGE_VECTOR_LIMIT]
+    )
+    search_query = SearchQuery(query_text[:500], search_type="websearch")
+    search_vector = SearchVector("title", weight="A") + SearchVector("synopsis", weight="B")
+    keyword_matches = list(
+        shows.annotate(keyword_rank=SearchRank(search_vector, search_query))
+        .filter(keyword_rank__gte=CONCIERGE_MIN_KEYWORD_RANK)
+        .prefetch_related("genres").order_by("-keyword_rank", "title")[:CONCIERGE_KEYWORD_LIMIT]
+    )
+    merged = {}
+    for rank, match in enumerate(vector_matches, start=1):
+        merged[match.show_id] = SimpleNamespace(
+            show=match.show,
+            show_id=match.show_id,
+            source_text=match.source_text,
+            distance=float(match.distance),
+            keyword_rank=0.0,
+            rank_fusion_score=1 / (CONCIERGE_RRF_OFFSET + rank),
+        )
+    for rank, show in enumerate(keyword_matches, start=1):
+        match = merged.get(show.pk)
+        if match is None:
+            match = SimpleNamespace(
+                show=show,
+                show_id=show.pk,
+                source_text=show_document(show),
+                distance=1.0,
+                keyword_rank=float(show.keyword_rank),
+                rank_fusion_score=0.0,
+            )
+            merged[show.pk] = match
+        match.keyword_rank = max(match.keyword_rank, float(show.keyword_rank))
+        match.rank_fusion_score += 1 / (CONCIERGE_RRF_OFFSET + rank)
+    ranked = []
+    for match in merged.values():
+        match.hybrid_score = match.rank_fusion_score + _hybrid_guide_score(match, query_text)
+        match.match_percent = max(1, min(99, round(match.hybrid_score * 100)))
+        ranked.append(match)
+    return sorted(ranked, key=lambda match: match.hybrid_score, reverse=True)
+
+
 def _guide_response_for(user, query, context_query="", shown_ids=None, preference_context="", scope=""):
     """Build a guarded, catalog-only AI Guide response for one member."""
     matches = []
@@ -248,61 +340,52 @@ def _guide_response_for(user, query, context_query="", shown_ids=None, preferenc
                     search_query = intent["expanded_query"] or search_query
                 if preference_context and mode == "new":
                     search_query = f"{search_query}. Viewer taste: {preference_context}"
-                query_embedding = create_embedding(search_query)
-                embedding_queryset = ShowEmbedding.objects.filter(
-                    show__in=_concierge_candidate_shows(user, scope)
-                )
+                reference_show, reference_text, reference_embedding = _like_reference(query)
+                query_embedding = reference_embedding or create_embedding(reference_text or search_query)
                 required_genres = _requested_guide_genres(
                     context_query if mode != "new" else search_query
                 )
-                if required_genres:
-                    genre_filter = Q()
-                    for genre_name in required_genres:
-                        genre_filter |= Q(show__genres__name__iexact=genre_name)
-                    embedding_queryset = embedding_queryset.filter(genre_filter).distinct()
+                excluded_show_ids = set(shown_ids)
+                if reference_show:
+                    excluded_show_ids.add(reference_show.pk)
                 if mode != "new" and shown_ids:
-                    embedding_queryset = embedding_queryset.exclude(show_id__in=shown_ids)
+                    excluded_show_ids.update(shown_ids)
                 elif not scope:
-                    embedding_queryset = embedding_queryset.exclude(
-                        show__saved_by__user=user,
-                        show__saved_by__status__in=[WatchlistItem.Status.COMPLETED, WatchlistItem.Status.DROPPED],
-                    )
-                candidates = list(embedding_queryset.select_related(
-                    "show"
-                ).prefetch_related("show__genres").annotate(
-                    distance=CosineDistance("embedding", query_embedding),
-                ).order_by("distance")[:40])
-                if intent["include_terms"]:
-                    tag_filter = Q()
-                    for term in intent["include_terms"]:
-                        tag_filter |= Q(show__discovery_tags__icontains=term)
-                    tag_matches = embedding_queryset.filter(tag_filter).select_related("show").prefetch_related(
-                        "show__genres"
-                    ).annotate(distance=CosineDistance("embedding", query_embedding)).order_by("distance")[:40]
-                    candidates_by_show = {candidate.show_id: candidate for candidate in candidates}
-                    candidates_by_show.update({candidate.show_id: candidate for candidate in tag_matches})
-                    candidates = list(candidates_by_show.values())
-                taste_genres = _viewer_taste_genres(user)
-                ranked_matches = sorted(
-                    candidates,
-                    key=lambda match: _hybrid_guide_score(
-                        match, search_query, intent, taste_genres
-                    ),
-                    reverse=True,
+                    excluded_show_ids.update(WatchlistItem.objects.filter(
+                        user=user,
+                        status__in=[WatchlistItem.Status.COMPLETED, WatchlistItem.Status.DROPPED],
+                    ).values_list("show_id", flat=True))
+                candidates = _hybrid_concierge_candidates(
+                    user, scope, reference_text or search_query, query_embedding,
+                    excluded_show_ids, required_genres,
                 )
-                # The concierge makes one confident decision rather than asking
-                # the viewer to compare a wall of loosely related results.
-                matches = ranked_matches[:1]
-                if matches:
+                taste_genres = _viewer_taste_genres(user)
+                for candidate in candidates:
+                    candidate.hybrid_score += _hybrid_guide_score(
+                        candidate, search_query, intent, taste_genres
+                    )
+                candidates.sort(key=lambda candidate: candidate.hybrid_score, reverse=True)
+                if candidates:
                     try:
-                        answer = create_guide_answer(search_query, matches)
+                        chosen_id, match_line = choose_guide_candidate(search_query, candidates[:8])
+                        chosen = next((candidate for candidate in candidates if candidate.show_id == chosen_id), None)
+                        if chosen is None:
+                            answer = "WatchVault could not find a strong enough match in the current catalog."
+                        else:
+                            matches = [chosen]
+                            answer = f"- [1] {chosen.show.title}: {match_line}" if match_line.startswith("Matches: ") else _grounded_guide_fallback(search_query, chosen)
+                            logger.info(
+                                "Concierge pick show_id=%s vector_distance=%.4f keyword_rank=%.4f hybrid_score=%.4f",
+                                chosen.show_id, chosen.distance, chosen.keyword_rank, chosen.hybrid_score,
+                            )
                         usage_key = f"ai-guide:{user.pk}:{timezone.localdate().isoformat()}"
                         cache.add(usage_key, 0, timeout=172800)
                         cache.incr(usage_key)
                     except EmbeddingError:
-                        # The retrieval is still valid catalog evidence. Do not
-                        # turn a temporary writer failure into a blank chat.
-                        answer = _grounded_guide_fallback(search_query, matches[0])
+                        # A ranking is still preferable to a blank chat when the
+                        # model chooser is temporarily unavailable.
+                        matches = [candidates[0]]
+                        answer = _grounded_guide_fallback(search_query, candidates[0])
                 elif scope == "watching":
                     answer = "You do not have an in-progress show with catalog data to continue yet."
                 elif scope == "watchlist":
@@ -379,7 +462,9 @@ def semantic_guide_api(request):
                 "evidence_number": index,
                 "recommendation": answer,
                 "card_recommendation": re.sub(r"^\s*(?:[-*•]\s*)?\[\d+\]\s*", "", answer),
-                "match_percent": max(1, min(99, round((1 - float(match.distance)) * 100))),
+                "match_percent": getattr(
+                    match, "match_percent", max(1, min(99, round((1 - float(match.distance)) * 100)))
+                ),
                 "telemetry": _guide_card_telemetry(match.show),
             },
             request=request,

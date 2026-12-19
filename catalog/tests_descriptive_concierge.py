@@ -1,0 +1,131 @@
+from datetime import date
+from io import StringIO
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from django.contrib.auth import get_user_model
+from django.core.management import call_command
+from django.test import TestCase, override_settings
+
+from .models import Show, ShowEmbedding
+from .rag import show_document
+from .views import _guide_response_for, _like_reference_title
+
+
+@override_settings(
+    AI_GUIDE_DAILY_LIMIT=0,
+    SECURE_SSL_REDIRECT=False,
+    STORAGES={"staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}},
+)
+class DescriptiveConciergeTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="descriptive", password="test-password")
+
+    def make_show(self, title, **overrides):
+        values = {
+            "slug": title.lower().replace(" ", "-").replace(":", ""),
+            "status": Show.Status.PUBLISHED,
+            "poster_url": "https://example.com/poster.jpg",
+            "synopsis": "Two brothers travel across the country fighting demons.",
+            "premiered_on": date(2005, 9, 13),
+            "show_type": "Scripted",
+        }
+        values.update(overrides)
+        return Show.objects.create(title=title, **values)
+
+    def candidate(self, show):
+        return SimpleNamespace(
+            show=show, show_id=show.pk, source_text=show_document(show), distance=0.2,
+            keyword_rank=0.2, hybrid_score=0.5, match_percent=80,
+        )
+
+    def guide_patches(self, candidate):
+        return (
+            patch(
+                "catalog.views._cached_query_intent",
+                side_effect=lambda query: {"expanded_query": query, "include_terms": [], "exclude_terms": []},
+            ),
+            patch("catalog.views.create_embedding", return_value=[0.0] * 1536),
+            patch("catalog.views._hybrid_concierge_candidates", return_value=[candidate]),
+            patch("catalog.views.choose_guide_candidate", return_value=(candidate.show_id, "Matches: catalog summary evidence.")),
+        )
+
+    def test_plot_description_selects_catalog_candidate(self):
+        show = self.make_show("Supernatural")
+        patches = self.guide_patches(self.candidate(show))
+        with patches[0], patches[1], patches[2], patches[3]:
+            answer, matches, error, _query, _mode = _guide_response_for(
+                self.user, "two brothers fighting demons"
+            )
+        self.assertFalse(error)
+        self.assertEqual([match.show_id for match in matches], [show.pk])
+        self.assertIn("Matches:", answer)
+
+    def test_literal_keyword_description_uses_hybrid_candidate_path(self):
+        show = self.make_show(
+            "Reborn as a Vending Machine", show_type="Animation",
+            synopsis="An anime about a vending machine in another world.",
+        )
+        patches = self.guide_patches(self.candidate(show))
+        with patches[0], patches[1], patches[2] as hybrid, patches[3]:
+            _answer, matches, _error, _query, _mode = _guide_response_for(
+                self.user, "an anime about a vending machine"
+            )
+        self.assertEqual(matches[0].show_id, show.pk)
+        self.assertIn("vending machine", hybrid.call_args.args[2])
+
+    def test_like_catalog_show_uses_existing_reference_embedding_and_excludes_it(self):
+        reference = self.make_show("Supernatural")
+        ShowEmbedding.objects.create(
+            show=reference, source_text=show_document(reference), content_hash="a" * 64,
+            embedding=[0.0] * 1536,
+        )
+        alternative = self.make_show("Grimm", synopsis="A detective fights supernatural creatures.")
+        candidate = self.candidate(alternative)
+        patches = self.guide_patches(candidate)
+        with patches[0], patch("catalog.views.create_embedding") as embed, patches[2] as hybrid, patches[3]:
+            _answer, matches, _error, _query, _mode = _guide_response_for(
+                self.user, "something like Supernatural"
+            )
+        embed.assert_not_called()
+        self.assertIn(reference.pk, hybrid.call_args.args[4])
+        self.assertEqual(matches[0].show_id, alternative.pk)
+
+    @patch("catalog.views.describe_external_show", return_value="A time-travel drama with a serious tone.")
+    def test_like_external_show_uses_one_description_then_embedding(self, _describe):
+        show = self.make_show("Dark")
+        patches = self.guide_patches(self.candidate(show))
+        with patches[0], patches[1] as embed, patches[2], patches[3]:
+            _guide_response_for(self.user, "similar to Unknown Reference Show")
+        self.assertEqual(embed.call_args.args[0], "A time-travel drama with a serious tone.")
+
+    @patch("catalog.views._cached_query_intent", return_value={"expanded_query": "impossible request", "include_terms": [], "exclude_terms": []})
+    @patch("catalog.views.create_embedding", return_value=[0.0] * 1536)
+    @patch("catalog.views._hybrid_concierge_candidates", return_value=[])
+    def test_no_candidate_returns_honest_no_strong_match(self, _hybrid, _embed, _intent):
+        answer, matches, error, _query, _mode = _guide_response_for(
+            self.user, "a musical about an underwater courtroom"
+        )
+        self.assertFalse(error)
+        self.assertEqual(matches, [])
+        self.assertIn("could not find a close match", answer)
+
+    def test_rich_embedding_document_includes_type_and_year(self):
+        show = self.make_show("Catalog Record", show_type="Animation", premiered_on=date(2022, 1, 1))
+        document = show_document(show)
+        self.assertIn("Show type: Animation", document)
+        self.assertIn("Premiere year: 2022", document)
+
+    @patch("catalog.management.commands.reembed_catalog_visible.create_embedding")
+    def test_reembed_dry_run_estimates_without_api_or_writes(self, embed):
+        self.make_show("Dry Run Catalog Show")
+        output = StringIO()
+        call_command("reembed_catalog_visible", "--dry-run", "--limit", "1", stdout=output)
+        embed.assert_not_called()
+        self.assertFalse(ShowEmbedding.objects.exists())
+        self.assertIn("ESTIMATED_COST_USD=", output.getvalue())
+        self.assertIn("Dry run", output.getvalue())
+
+    def test_like_phrase_parser(self):
+        self.assertEqual(_like_reference_title("something like Supernatural"), "Supernatural")
+        self.assertEqual(_like_reference_title("similar to Dark?"), "Dark")

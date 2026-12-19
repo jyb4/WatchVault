@@ -44,6 +44,7 @@ def show_document(show):
     return "\n".join((
         f"Title: {show.title}",
         f"Genres: {genres}",
+        f"Show type: {show.show_type or 'Unknown'}",
         f"Network: {show.network or 'Unknown'}",
         f"Premiere year: {year}",
         f"Rating: {rating}",
@@ -219,3 +220,46 @@ def create_guide_answer(query, matches):
         "input": f"User request: {query}\n\nCatalog records:\n{catalog_context}",
     }).encode("utf-8")
     return _response_text(json.loads(body), "recommendation writer")
+
+
+def choose_guide_candidate(query, matches):
+    """Choose one supplied candidate and a catalog-grounded match line."""
+    records = "\n\n".join(
+        f"ID: {match.show_id}\n{match.source_text}"
+        for match in matches
+    )
+    answer = _response_text({
+        "model": settings.OPENAI_GUIDE_MODEL,
+        "store": False,
+        "max_output_tokens": 140,
+        "instructions": (
+            "Choose at most one show from the supplied catalog records for the viewer request. "
+            "Return JSON only with show_id and match_line. show_id must be one of the supplied IDs, "
+            "or null when none is a strong match. match_line must begin with 'Matches: ' and use only "
+            "facts explicitly present in the selected catalog record. Never invent plot details, people, "
+            "episodes, platforms, or availability."
+        ),
+        "input": f"Viewer request: {query[:500]}\n\nCatalog records:\n{records}",
+    }, "candidate selection")
+    parsed = _json_object(answer)
+    try:
+        show_id = int(parsed.get("show_id")) if parsed.get("show_id") is not None else None
+    except (TypeError, ValueError):
+        show_id = None
+    line = str(parsed.get("match_line") or "").strip()[:220]
+    return show_id, line
+
+
+def describe_external_show(title):
+    """Create a one-sentence retrieval hint when a referenced show is not stored locally."""
+    return _response_text({
+        "model": settings.OPENAI_GUIDE_MODEL,
+        "store": False,
+        "max_output_tokens": 90,
+        "instructions": (
+            "Write one neutral sentence describing the TV show title supplied by the user for search. "
+            "If you are not confident the title identifies a show, say that plainly. Do not recommend a show, "
+            "mention availability, or include unsupported details."
+        ),
+        "input": f"Show title: {title[:180]}",
+    }, "reference description")
