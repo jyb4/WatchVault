@@ -11,7 +11,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 from django.contrib.postgres.search import SearchQuery, SearchRank, SearchVector
-from django.db.models import F, Q
+from django.db.models import Case, F, IntegerField, Q, Value, When
 from django.http import HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -27,7 +27,10 @@ from .rag import (
     EmbeddingError, choose_guide_candidate, create_embedding, describe_external_show,
     interpret_discovery_query, show_document,
 )
-from .tvmaze import fetch_show, fetch_show_episodes, search_shows as search_tvmaze_shows, upsert_show
+from .tvmaze import (
+    fetch_show, fetch_show_episodes, search_discover_shows,
+    search_shows as search_tvmaze_shows, upsert_show,
+)
 
 
 EPISODE_PAGE_SIZE = 25
@@ -507,6 +510,18 @@ def _search_result(show):
     }
 
 
+def _v2_search_result(show):
+    """A V2-only search result that never sends a visitor into the legacy UI."""
+    return {
+        "title": show.title,
+        "meta": f"TV show · {show.premiered_on.year}" if show.premiered_on else "TV show",
+        "poster": show.card_poster_url or show.poster_url,
+        "url": reverse("v2-show-detail", args=[show.slug]),
+        "source": "In WatchVault",
+        "dedupe_key": f"TVmaze:{show.source_id}" if show.source_name == "TVmaze" and show.source_id else f"local:{show.pk}",
+    }
+
+
 def _normalized_words(value):
     value = re.sub(r"['’]", "", (value or "").casefold())
     return re.findall(r"[a-z0-9]+", value)
@@ -547,6 +562,114 @@ def _match_score(title, query, rating=0, popularity_boost=0, weight=0):
             relevance = 100_000 + int(similarity * 10_000)
 
     return relevance + int(float(weight or 0) * 100) + int(float(rating or 0) * 10) + popularity_boost
+
+
+def _title_match_bucket(title, query):
+    """Return exact, prefix, or substring priority for title-only V2 search."""
+    title_text = " ".join(_normalized_words(title))
+    query_text = " ".join(_normalized_words(query))
+    if not title_text or not query_text:
+        return None
+    if title_text == query_text:
+        return 0
+    if title_text.startswith(query_text):
+        return 1
+    if query_text in title_text:
+        return 2
+    return None
+
+
+def _v2_title_matches(query, *, limit=8):
+    """Bounded, title-index-backed local lookup for the V2 Discover overlay."""
+    return (
+        Show.objects.filter(status=Show.Status.PUBLISHED, title__icontains=query)
+        .annotate(
+            _title_bucket=Case(
+                When(title__iexact=query, then=Value(0)),
+                When(title__istartswith=query, then=Value(1)),
+                default=Value(2),
+                output_field=IntegerField(),
+            )
+        )
+        .prefetch_related("genres")
+        .order_by("_title_bucket", F("popularity").desc(nulls_last=True), F("external_rating").desc(nulls_last=True), "title")[:limit]
+    )
+
+
+def _v2_search_rate_allowed(request, scope, *, limit=30, window=60):
+    """Small cache-backed guard; no new service or persistent request log needed."""
+    identity = request.session.session_key or request.META.get("REMOTE_ADDR", "anonymous")
+    identity_hash = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:16]
+    key = f"v2-discover-rate:{scope}:{identity_hash}"
+    if cache.add(key, 1, timeout=window):
+        return True
+    try:
+        return cache.incr(key) <= limit
+    except ValueError:
+        return False
+
+
+def _v2_tvmaze_rate_allowed():
+    """Keep uncached calls within TVmaze's documented pacing window."""
+    key = "v2-discover-tvmaze-calls"
+    if cache.add(key, 1, timeout=10):
+        return True
+    try:
+        return cache.incr(key) <= 20
+    except ValueError:
+        return False
+
+
+def _v2_external_search_results(query, *, limit=5):
+    """TVmaze supplements local title hits; outages intentionally return no extras."""
+    normalized_query = " ".join(query.casefold().split())
+    cached = cache.get(f"tvmaze-v2-discover:v1:{normalized_query}")
+    if len(query) < 2 or (cached is None and not _v2_tvmaze_rate_allowed()):
+        return []
+    try:
+        tvmaze_matches = cached if cached is not None else search_discover_shows(query)
+    except (TimeoutError, OSError, ValueError):
+        # The live UI must keep its local matches when a provider fails.
+        return []
+    matching = []
+    for show in tvmaze_matches:
+        bucket = _title_match_bucket(show.get("title", ""), query)
+        if bucket is not None:
+            matching.append((bucket, -float(show.get("weight") or 0), -float(show.get("rating") or 0), show))
+    matching.sort(key=lambda item: item[:3])
+    candidate_ids = [item[3]["id"] for item in matching if item[3].get("id")]
+    local_ids = set(
+        Show.objects.filter(
+            status=Show.Status.PUBLISHED, source_name="TVmaze", source_id__in=candidate_ids,
+        ).values_list("source_id", flat=True)
+    )
+    return [
+        {
+            "id": show["id"],
+            "title": show["title"],
+            "meta": f"TV show · {show['premiered'][:4]}" if show.get("premiered", "")[:4].isdigit() else "TV show",
+            "poster": show.get("poster_url", ""),
+            "url": reverse("v2-source-show", args=[int(show["id"])]),
+            "source": "Available to add",
+            "dedupe_key": f"TVmaze:{show['id']}",
+        }
+        for _bucket, _weight, _rating, show in matching
+        if show.get("id") and show["id"] not in local_ids
+    ][:limit]
+
+
+def v2_discover_local_search(request):
+    query = request.GET.get("q", "").strip()
+    if len(query) < 2 or not _v2_search_rate_allowed(request, "local"):
+        return JsonResponse({"query": query, "results": []})
+    return JsonResponse({"query": query, "results": [_v2_search_result(show) for show in _v2_title_matches(query)]})
+
+
+def v2_discover_tvmaze_search(request):
+    query = request.GET.get("q", "").strip()
+    if len(query) < 2 or not _v2_search_rate_allowed(request, "tvmaze"):
+        return JsonResponse({"query": query, "results": []})
+    return JsonResponse({"query": query, "results": _v2_external_search_results(query)})
 
 
 def _index_result(entry):
@@ -872,7 +995,7 @@ class V2ShowDetailView(ShowDetailView):
 
 
 class V2DiscoverView(ListView):
-    """V2-native browsing page backed only by published WatchVault records."""
+    """V2-native browsing page with a visibility-curated browse grid and full title search."""
 
     template_name = "catalog/discover_v2.html"
     context_object_name = "shows"
@@ -881,9 +1004,13 @@ class V2DiscoverView(ListView):
     def get_queryset(self):
         query = self.request.GET.get("q", "").strip()
         genre = self.request.GET.get("genre", "").strip()
-        shows = Show.objects.catalog_visible().prefetch_related("genres")
+        # Browsing stays curated. A submitted title search intentionally mirrors
+        # the old search: any published local show can be found, even if it is
+        # not polished enough for recommendations yet.
+        shows = Show.objects.filter(status=Show.Status.PUBLISHED) if query else Show.objects.catalog_visible()
+        shows = shows.prefetch_related("genres")
         if query:
-            shows = shows.filter(Q(title__icontains=query) | Q(synopsis__icontains=query))
+            shows = shows.filter(title__icontains=query)
         if genre:
             shows = shows.filter(genres__name__iexact=genre)
         return shows.distinct().order_by("-external_rating", "-latest_episode_airdate", "title")
@@ -897,6 +1024,7 @@ class V2DiscoverView(ListView):
         context["genres"] = Genre.objects.filter(
             show__in=Show.objects.catalog_visible()
         ).distinct().order_by("name")[:12]
+        context["external_results"] = _v2_external_search_results(context["query"]) if len(context["query"]) >= 2 else []
         return context
 
 
@@ -972,6 +1100,20 @@ def show_from_source(request, source_id):
 
     show, _created = upsert_show(show_data, publish=True)
     return redirect(show)
+
+
+def v2_show_from_source(request, source_id):
+    """Import a V2 Discover result, then remain entirely inside the V2 shell."""
+    existing_show = Show.objects.filter(
+        source_name="TVmaze", source_id=str(source_id), status=Show.Status.PUBLISHED,
+    ).first()
+    if existing_show:
+        return redirect("v2-show-detail", slug=existing_show.slug)
+    show_data = fetch_show(source_id)
+    if show_data is None:
+        return redirect("v2-discover")
+    show, _created = upsert_show(show_data, publish=True)
+    return redirect("v2-show-detail", slug=show.slug)
 
 
 class WatchlistView(LoginRequiredMixin, ListView):

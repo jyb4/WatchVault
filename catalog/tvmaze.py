@@ -85,6 +85,53 @@ def search_shows(query):
     return results
 
 
+def search_discover_shows(query):
+    """Return a short V2 Discover result set without slowing local title search.
+
+    This deliberately uses the normal Django cache only: V2 live search should
+    never turn a temporary TVmaze problem into a user-facing error, and it does
+    not need a durable cache record or another service to do that safely.
+    """
+    normalized_query = " ".join((query or "").casefold().split())
+    if not normalized_query:
+        return []
+    cache_key = f"tvmaze-v2-discover:v1:{normalized_query}"
+    cached_results = cache.get(cache_key)
+    if cached_results is not None:
+        return cached_results
+
+    url = f"{settings.TVMAZE_BASE_URL}/search/shows?{urlencode({'q': query})}"
+    request = Request(
+        url,
+        headers={"Accept": "application/json", "User-Agent": settings.TVMAZE_USER_AGENT},
+    )
+    try:
+        with urlopen(request, timeout=3) as response:
+            payload = json.load(response)
+    except (HTTPError, URLError, TimeoutError, json.JSONDecodeError):
+        return []
+
+    results = []
+    for match in payload:
+        show = match.get("show", {})
+        image = show.get("image") or {}
+        results.append(
+            {
+                "id": str(show.get("id", "")),
+                "title": show.get("name", "Untitled show"),
+                "summary": _plain_text(show.get("summary")),
+                "poster_url": image.get("medium") or image.get("original", ""),
+                "rating": (show.get("rating") or {}).get("average"),
+                "weight": show.get("weight", 0),
+                "genres": show.get("genres", []),
+                "premiered": show.get("premiered") or "",
+                "source_url": show.get("url", ""),
+            }
+        )
+    cache.set(cache_key, results, timeout=600)
+    return results
+
+
 def fetch_show(source_id):
     """Fetch one TVmaze show by ID, returning None if TVmaze is unavailable."""
     cache_key = f"tvmaze-show:{source_id}"
