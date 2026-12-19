@@ -1,4 +1,5 @@
 from datetime import date
+from hashlib import sha256
 from io import StringIO
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -125,6 +126,22 @@ class DescriptiveConciergeTests(TestCase):
         self.assertFalse(ShowEmbedding.objects.exists())
         self.assertIn("ESTIMATED_COST_USD=", output.getvalue())
         self.assertIn("Dry run", output.getvalue())
+
+    @patch("catalog.management.commands.reembed_catalog_visible.create_embedding")
+    def test_reembed_limit_selects_next_stale_record_after_current_one(self, embed):
+        current = self.make_show("Current Embedding")
+        current_document = show_document(current)
+        ShowEmbedding.objects.create(
+            show=current, source_text=current_document,
+            content_hash=sha256(current_document.encode("utf-8")).hexdigest(),
+            embedding=[0.0] * 1536,
+        )
+        self.make_show("Next Stale Embedding")
+        output = StringIO()
+        call_command("reembed_catalog_visible", "--dry-run", "--limit", "1", stdout=output)
+        embed.assert_not_called()
+        self.assertIn("STALE_OR_MISSING=1", output.getvalue())
+        self.assertIn("VISIBLE_CANDIDATES=2", output.getvalue())
 
     def test_like_phrase_parser(self):
         self.assertEqual(_like_reference_title("something like Supernatural"), "Supernatural")

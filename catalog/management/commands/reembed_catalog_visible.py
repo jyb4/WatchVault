@@ -43,8 +43,9 @@ class Command(BaseCommand):
         # A deliberate conservative approximation that needs no tokenizer service.
         return max(1, math.ceil(len(document) / 4))
 
-    def _preflight(self, shows, batch_size):
+    def _preflight(self, shows, batch_size, limit=None):
         candidates = stale = estimated_tokens = 0
+        stale_ids = []
         for batch in self._batches(shows, batch_size):
             existing = {
                 item.show_id: item.content_hash
@@ -56,8 +57,11 @@ class Command(BaseCommand):
                 if existing.get(show.pk) == document_hash(document):
                     continue
                 stale += 1
+                stale_ids.append(show.pk)
                 estimated_tokens += self._estimated_tokens(document)
-        return candidates, stale, estimated_tokens
+                if limit is not None and stale >= limit:
+                    return candidates, stale, estimated_tokens, stale_ids
+        return candidates, stale, estimated_tokens, stale_ids
 
     def handle(self, *args, **options):
         if options["limit"] is not None and options["limit"] < 1:
@@ -68,14 +72,9 @@ class Command(BaseCommand):
             raise CommandError("--pause cannot be negative.")
 
         shows = Show.objects.catalog_visible().order_by("pk")
-        if options["limit"] is not None:
-            shows = shows[:options["limit"]]
-        # Slicing a queryset cannot be filtered further, so retain a limited ID
-        # subquery for the keyset-batched scan.
-        if options["limit"] is not None:
-            shows = Show.objects.filter(pk__in=shows.values("pk")).order_by("pk")
-
-        candidates, stale, estimated_tokens = self._preflight(shows, options["batch_size"])
+        candidates, stale, estimated_tokens, stale_ids = self._preflight(
+            shows, options["batch_size"], options["limit"]
+        )
         model = settings.OPENAI_EMBEDDING_MODEL
         price = EMBEDDING_PRICE_PER_MILLION.get(model)
         cost = (estimated_tokens / 1_000_000) * price if price is not None else None
@@ -89,7 +88,8 @@ class Command(BaseCommand):
             return
 
         created = updated = skipped = failed = processed = 0
-        for batch in self._batches(shows, options["batch_size"]):
+        selected = Show.objects.filter(pk__in=stale_ids).order_by("pk")
+        for batch in self._batches(selected, options["batch_size"]):
             existing = {
                 item.show_id: item
                 for item in ShowEmbedding.objects.filter(show__in=batch)
