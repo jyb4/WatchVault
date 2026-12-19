@@ -63,6 +63,9 @@ class CatalogEligibilityTests(TestCase):
 
         self.assertContains(response, eligible.title)
         self.assertNotContains(response, hidden.title)
+        self.assertContains(response, reverse("v2-show-detail", args=[eligible.slug]))
+        self.assertNotContains(response, "Open profile")
+        self.assertNotContains(response, "Ask Concierge")
 
     def test_concierge_default_candidates_exclude_ineligible_records(self):
         user = get_user_model().objects.create_user(username="concierge-eligibility", password="test-password")

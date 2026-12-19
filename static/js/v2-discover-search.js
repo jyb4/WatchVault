@@ -57,9 +57,7 @@
       const meta = document.createElement("small");
       meta.textContent = `${item.meta} · ${item.source}`;
       copy.append(title, meta);
-      const action = document.createElement("b");
-      action.textContent = item.source === "In WatchVault" ? "Open" : "Add";
-      link.append(poster, copy, action);
+      link.append(poster, copy);
       results.append(link);
     });
   };
