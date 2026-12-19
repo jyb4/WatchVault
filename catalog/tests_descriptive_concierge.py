@@ -10,7 +10,7 @@ from django.test import TestCase, override_settings
 
 from .models import Show, ShowEmbedding
 from .rag import show_document
-from .views import _guide_response_for, _like_reference_title
+from .views import _guide_response_for, _hybrid_concierge_candidates, _like_reference_title
 
 
 @override_settings(
@@ -74,6 +74,41 @@ class DescriptiveConciergeTests(TestCase):
             )
         self.assertEqual(matches[0].show_id, show.pk)
         self.assertIn("vending machine", hybrid.call_args.args[2])
+
+    def test_or_keyword_search_returns_partial_description_matches(self):
+        brothers = self.make_show(
+            "Brother Road", synopsis="Two brothers cross the country together.",
+        )
+        demons = self.make_show(
+            "Demon Watch", synopsis="A team investigates demons in a small town.",
+        )
+
+        matches = _hybrid_concierge_candidates(
+            self.user, "", "two brothers fighting demons", None,
+        )
+
+        matched_ids = {match.show_id for match in matches}
+        self.assertIn(brothers.pk, matched_ids)
+        self.assertIn(demons.pk, matched_ids)
+        self.assertTrue(all(match.keyword_rank > 0 for match in matches))
+
+    def test_partial_match_names_missing_explicit_constraint(self):
+        show = self.make_show(
+            "Brotherhood", synopsis="Two brothers struggle to repair their family.",
+        )
+        candidate = self.candidate(show)
+        patches = self.guide_patches(candidate)
+
+        with patches[0], patches[1], patches[2], patches[3]:
+            answer, matches, error, _query, _mode = _guide_response_for(
+                self.user, "two brothers fighting demons"
+            )
+
+        self.assertFalse(error)
+        self.assertEqual([match.show_id for match in matches], [show.pk])
+        self.assertIn("Closest available match", answer)
+        self.assertIn("demons", answer)
+        self.assertNotIn("Matches:", answer)
 
     def test_like_catalog_show_uses_existing_reference_embedding_and_excludes_it(self):
         reference = self.make_show("Supernatural")

@@ -83,6 +83,20 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_REDIRECT_URL = "watchlist"
 LOGOUT_REDIRECT_URL = "home"
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "console": {"class": "logging.StreamHandler"},
+    },
+    "loggers": {
+        # Gunicorn forwards stderr to the container log, so these compact score
+        # lines remain visible without storing prompts or catalog summaries.
+        "watchvault.concierge.retrieval": {
+            "handlers": ["console"], "level": "INFO", "propagate": False,
+        },
+    },
+}
 TVMAZE_BASE_URL = os.environ.get("TVMAZE_BASE_URL", "https://api.tvmaze.com").rstrip("/")
 TVMAZE_USER_AGENT = os.environ.get("TVMAZE_USER_AGENT", "WatchVault/0.1")
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")

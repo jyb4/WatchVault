@@ -34,13 +34,27 @@ from .tvmaze import (
 
 
 EPISODE_PAGE_SIZE = 25
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("watchvault.concierge.retrieval")
 
 CONCIERGE_VECTOR_LIMIT = 16
 CONCIERGE_KEYWORD_LIMIT = 16
 CONCIERGE_MIN_SIMILARITY = 0.30
 CONCIERGE_MIN_KEYWORD_RANK = 0.04
 CONCIERGE_RRF_OFFSET = 40
+
+CONCIERGE_KEYWORD_STOPWORDS = {
+    "a", "an", "and", "about", "for", "from", "i", "in", "is", "it", "like", "me", "my",
+    "of", "on", "please", "recommend", "recommendation", "show", "shows", "something", "that",
+    "the", "to", "tv", "want", "with",
+}
+CONCIERGE_CONSTRAINT_PHRASES = (
+    "time travel", "vending machine", "haunted house", "space exploration",
+    "crime thriller", "cozy mystery", "light comedy", "korean romance",
+)
+CONCIERGE_CONSTRAINT_ALIASES = {
+    "anime": {"anime", "animation"},
+    "korean": {"korean", "korea"},
+}
 
 
 class ConciergeView(TemplateView):
@@ -159,7 +173,7 @@ def _hybrid_guide_score(match, query, intent=None, taste_genres=None):
     normalized_query = query.casefold()
     requested_genres = _requested_guide_genres(query)
     genres = {genre.name.casefold() for genre in match.show.genres.all()}
-    semantic_score = max(0, 1 - float(match.distance)) * 0.6
+    semantic_score = max(0, 1 - float(match.distance)) * 0.6 if match.distance is not None else 0
     genre_score = 0.3 if requested_genres.intersection(genres) else 0
     show_text = match.source_text.casefold()
     mood_words = set().union(*(
@@ -260,6 +274,73 @@ def _like_reference(query):
     return None, describe_external_show(title), None
 
 
+def _concierge_keyword_terms(query):
+    """Keep only meaningful natural-language terms for a cheap OR tsquery."""
+    return [
+        term for term in _normalized_words(query)
+        if len(term) > 2 and term not in CONCIERGE_KEYWORD_STOPWORDS
+    ][:12]
+
+
+def _request_constraints(query):
+    """Extract explicit user requirements without asking a model to infer facts."""
+    words = _normalized_words(query)
+    reference_words = set(_normalized_words(_like_reference_title(query)))
+    constraints = []
+    consumed = set()
+    for phrase in CONCIERGE_CONSTRAINT_PHRASES:
+        phrase_words = phrase.split()
+        if all(word in words for word in phrase_words):
+            constraints.append(phrase)
+            consumed.update(phrase_words)
+    for word in words:
+        if word in consumed or word in reference_words or word in CONCIERGE_KEYWORD_STOPWORDS or len(word) <= 2:
+            continue
+        # Generic request language is never a claim about the candidate.
+        if word in {"looking", "find", "give", "have", "need", "tell", "tonight"}:
+            continue
+        if word not in constraints:
+            constraints.append(word)
+    return constraints[:8]
+
+
+def _catalog_evidence_text(match):
+    """The guardrail may inspect only persisted catalog fields and source text."""
+    show = match.show
+    genres = " ".join(show.genres.values_list("name", flat=True))
+    tags = show.discovery_tags if isinstance(show.discovery_tags, dict) else {}
+    tag_text = " ".join(str(item) for group in (tags.get("topics", []), tags.get("tones", [])) for item in group)
+    return " ".join((match.source_text or "", show.title, show.show_type or "", show.language or "", genres, tag_text)).casefold()
+
+
+def _constraint_is_supported(constraint, evidence):
+    aliases = CONCIERGE_CONSTRAINT_ALIASES.get(constraint)
+    if aliases:
+        return any(alias in evidence for alias in aliases)
+    words = _normalized_words(constraint)
+    return bool(words) and all(word in _normalized_words(evidence) for word in words)
+
+
+def _honest_match_line(query, match):
+    """Return a factual full or clearly-labelled partial match explanation."""
+    constraints = _request_constraints(query)
+    if not constraints:
+        return "Matches: its catalog record is the closest available fit.", True
+    evidence = _catalog_evidence_text(match)
+    supported = [item for item in constraints if _constraint_is_supported(item, evidence)]
+    missing = [item for item in constraints if item not in supported]
+    if not supported and len(constraints) > 1:
+        return "", False
+    if missing:
+        support_text = ", ".join(supported) if supported else "a related catalog record"
+        return (
+            f"Closest available match: catalog evidence supports {support_text}, "
+            f"but it does not support {', '.join(missing)}.",
+            False,
+        )
+    return f"Matches: catalog evidence supports {', '.join(supported)}.", True
+
+
 def _hybrid_concierge_candidates(
     user, scope, query_text, query_embedding, exclude_show_ids=(), required_genres=()
 ):
@@ -270,20 +351,42 @@ def _hybrid_concierge_candidates(
         for genre_name in required_genres:
             genre_filter |= Q(genres__name__iexact=genre_name)
         shows = shows.filter(genre_filter).distinct()
-    vector_matches = list(
-        ShowEmbedding.objects.filter(show__in=shows)
-        .select_related("show").prefetch_related("show__genres")
-        .annotate(distance=CosineDistance("embedding", query_embedding))
-        .filter(distance__lte=1 - CONCIERGE_MIN_SIMILARITY)
-        .order_by("distance")[:CONCIERGE_VECTOR_LIMIT]
-    )
-    search_query = SearchQuery(query_text[:500], search_type="websearch")
+    vector_matches = []
+    if query_embedding is not None:
+        vector_matches = list(
+            ShowEmbedding.objects.filter(show__in=shows)
+            .select_related("show").prefetch_related("show__genres")
+            .annotate(distance=CosineDistance("embedding", query_embedding))
+            .filter(distance__lte=1 - CONCIERGE_MIN_SIMILARITY)
+            .order_by("distance")[:CONCIERGE_VECTOR_LIMIT]
+        )
+    keyword_terms = _concierge_keyword_terms(query_text)
     search_vector = SearchVector("title", weight="A") + SearchVector("synopsis", weight="B")
-    keyword_matches = list(
-        shows.annotate(keyword_rank=SearchRank(search_vector, search_query))
-        .filter(keyword_rank__gte=CONCIERGE_MIN_KEYWORD_RANK)
-        .prefetch_related("genres").order_by("-keyword_rank", "title")[:CONCIERGE_KEYWORD_LIMIT]
-    )
+    keyword_matches = []
+    if keyword_terms:
+        # The terms are generated from word characters only. OR semantics find
+        # descriptions naturally, while keyword_hits rewards candidates that
+        # satisfy more of the request without loading the catalog into Python.
+        search_query = SearchQuery(" OR ".join(keyword_terms), search_type="websearch")
+        keyword_hits = sum(
+            (
+                Case(
+                    When(Q(title__icontains=term) | Q(synopsis__icontains=term), then=Value(1)),
+                    default=Value(0), output_field=IntegerField(),
+                )
+                for term in keyword_terms
+            ),
+            Value(0),
+        )
+        keyword_matches = list(
+            shows.annotate(
+                keyword_rank=SearchRank(search_vector, search_query),
+                keyword_hits=keyword_hits,
+            )
+            .filter(keyword_rank__gt=0)
+            .prefetch_related("genres")
+            .order_by("-keyword_hits", "-keyword_rank", "title")[:CONCIERGE_KEYWORD_LIMIT]
+        )
     merged = {}
     for rank, match in enumerate(vector_matches, start=1):
         merged[match.show_id] = SimpleNamespace(
@@ -301,7 +404,7 @@ def _hybrid_concierge_candidates(
                 show=show,
                 show_id=show.pk,
                 source_text=show_document(show),
-                distance=1.0,
+                distance=None,
                 keyword_rank=float(show.keyword_rank),
                 rank_fusion_score=0.0,
             )
@@ -374,16 +477,25 @@ def _guide_response_for(user, query, context_query="", shown_ids=None, preferenc
                 candidates.sort(key=lambda candidate: candidate.hybrid_score, reverse=True)
                 if candidates:
                     try:
-                        chosen_id, match_line = choose_guide_candidate(search_query, candidates[:8])
+                        chosen_id, _model_match_line = choose_guide_candidate(search_query, candidates[:8])
                         chosen = next((candidate for candidate in candidates if candidate.show_id == chosen_id), None)
                         if chosen is None:
                             answer = "WatchVault could not find a strong enough match in the current catalog."
                         else:
-                            matches = [chosen]
-                            answer = f"- [1] {chosen.show.title}: {match_line}" if match_line.startswith("Matches: ") else _grounded_guide_fallback(search_query, chosen)
+                            match_line, is_full_match = _honest_match_line(query, chosen)
+                            if not match_line:
+                                answer = (
+                                    "WatchVault could not find a strong enough match for every part of that request "
+                                    "in the current catalog."
+                                )
+                            else:
+                                matches = [chosen]
+                                answer = f"- [1] {chosen.show.title}: {match_line}"
                             logger.info(
-                                "Concierge pick show_id=%s vector_distance=%.4f keyword_rank=%.4f hybrid_score=%.4f",
-                                chosen.show_id, chosen.distance, chosen.keyword_rank, chosen.hybrid_score,
+                                "concierge_retrieval selected_show_id=%s full_match=%s vector_distance=%s keyword_rank=%.4f hybrid_score=%.4f",
+                                chosen.show_id, is_full_match,
+                                "n/a" if chosen.distance is None else f"{chosen.distance:.4f}",
+                                chosen.keyword_rank, chosen.hybrid_score,
                             )
                         usage_key = f"ai-guide:{user.pk}:{timezone.localdate().isoformat()}"
                         cache.add(usage_key, 0, timeout=172800)
