@@ -43,9 +43,9 @@ CONCIERGE_MIN_KEYWORD_RANK = 0.04
 CONCIERGE_RRF_OFFSET = 40
 
 CONCIERGE_KEYWORD_STOPWORDS = {
-    "a", "an", "and", "about", "for", "from", "i", "in", "is", "it", "like", "me", "my",
-    "of", "on", "please", "recommend", "recommendation", "show", "shows", "something", "that",
-    "the", "to", "tv", "two", "under", "want", "with",
+    "a", "an", "and", "about", "any", "for", "from", "find", "i", "in", "is", "it", "like", "me", "my",
+    "looking", "of", "on", "please", "recommend", "recommendation", "series", "show", "shows", "similar",
+    "something", "that", "the", "to", "tv", "two", "under", "want", "watch", "with",
 }
 CONCIERGE_CONSTRAINT_PHRASES = (
     "time travel", "vending machine", "haunted house", "space exploration",
@@ -278,7 +278,7 @@ def _concierge_keyword_terms(query):
     """Keep only meaningful natural-language terms for a cheap OR tsquery."""
     return [
         term for term in _normalized_words(query)
-        if len(term) > 2 and term not in CONCIERGE_KEYWORD_STOPWORDS
+        if len(term) > 2 and term not in CONCIERGE_KEYWORD_STOPWORDS and term != "anime"
     ][:12]
 
 

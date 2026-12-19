@@ -8,9 +8,12 @@ from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 
-from .models import Show, ShowEmbedding
+from .models import Genre, Show, ShowEmbedding
 from .rag import show_document
-from .views import _guide_response_for, _hybrid_concierge_candidates, _like_reference_title
+from .views import (
+    _concierge_keyword_terms, _guide_response_for, _hybrid_concierge_candidates,
+    _like_reference_title, _requested_guide_genres,
+)
 
 
 @override_settings(
@@ -91,6 +94,30 @@ class DescriptiveConciergeTests(TestCase):
         self.assertIn(brothers.pk, matched_ids)
         self.assertIn(demons.pk, matched_ids)
         self.assertTrue(all(match.keyword_rank > 0 for match in matches))
+
+    def test_generic_request_words_and_anime_do_not_become_text_keywords(self):
+        terms = _concierge_keyword_terms("something like an anime series to watch about a vending machine")
+        self.assertNotIn("something", terms)
+        self.assertNotIn("like", terms)
+        self.assertNotIn("anime", terms)
+        self.assertNotIn("series", terms)
+        self.assertNotIn("watch", terms)
+        self.assertIn("vending", terms)
+        self.assertIn("machine", terms)
+
+    def test_anime_request_uses_genre_filter_instead_of_text_keyword(self):
+        anime = Genre.objects.create(name="Anime", slug="anime")
+        anime_show = self.make_show("Animated Mystery", synopsis="A mystery unfolds in a new world.")
+        anime_show.genres.add(anime)
+        other_show = self.make_show("Live Mystery", synopsis="A mystery unfolds in a new world.")
+
+        matches = _hybrid_concierge_candidates(
+            self.user, "", "anime mystery", None,
+            required_genres=_requested_guide_genres("anime mystery"),
+        )
+
+        self.assertEqual([match.show_id for match in matches], [anime_show.pk])
+        self.assertNotIn(other_show.pk, [match.show_id for match in matches])
 
     def test_partial_match_names_missing_explicit_constraint(self):
         show = self.make_show(
