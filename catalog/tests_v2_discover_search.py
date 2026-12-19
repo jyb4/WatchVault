@@ -3,7 +3,7 @@ from datetime import date
 from unittest.mock import MagicMock, patch
 
 from django.core.cache import cache
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .models import Show
@@ -22,6 +22,10 @@ def make_show(title, slug, **kwargs):
     return Show.objects.create(title=title, slug=slug, **defaults)
 
 
+@override_settings(
+    SECURE_SSL_REDIRECT=False,
+    STORAGES={"staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}},
+)
 class V2DiscoverSearchTests(TestCase):
     def setUp(self):
         cache.clear()
