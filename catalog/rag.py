@@ -250,6 +250,40 @@ def choose_guide_candidate(query, matches):
     return show_id, line
 
 
+def assess_catalog_constraint_support(query, constraints, catalog_text):
+    """Judge requested concepts against one persisted catalog record.
+
+    The caller verifies every returned phrase is really present in the stored
+    catalog text before it can be shown to a viewer.
+    """
+    if not settings.OPENAI_API_KEY:
+        raise EmbeddingError("The OpenAI API key is not configured.")
+    answer = _response_text({
+        "model": settings.OPENAI_GUIDE_MODEL,
+        "store": False,
+        "max_output_tokens": 260,
+        "instructions": (
+            "You verify whether a stored TV catalog record supports each requested concept. "
+            "Return JSON only: {\"constraints\":[{\"constraint\":\"...\",\"supported\":true|false,"
+            "\"phrase\":\"exact supporting text or empty string\"}]}. Return one object for every "
+            "requested constraint in the same order. You may use meaning, not only identical words: "
+            "for example, 'hunting down every evil supernatural force' can support concepts such as "
+            "'fighting' and 'demons'. However, mark it unsupported unless the supplied catalog text "
+            "actually expresses that meaning. When supported, phrase must be one exact, contiguous "
+            "excerpt copied from the supplied catalog text; never paraphrase or invent it. "
+            "Do not use outside knowledge of a show."
+        ),
+        "input": (
+            f"Viewer request: {query[:500]}\n"
+            f"Requested constraints: {json.dumps(constraints)}\n\n"
+            f"Stored catalog text:\n{catalog_text[:6000]}"
+        ),
+    }, "catalog support check")
+    parsed = _json_object(answer)
+    items = parsed.get("constraints")
+    return items if isinstance(items, list) else []
+
+
 def describe_external_show(title):
     """Create a one-sentence retrieval hint when a referenced show is not stored locally."""
     return _response_text({

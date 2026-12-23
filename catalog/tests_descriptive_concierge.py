@@ -11,7 +11,7 @@ from django.test import TestCase, override_settings
 from .models import Genre, Show, ShowEmbedding
 from .rag import show_document
 from .views import (
-    _concierge_keyword_terms, _guide_response_for, _hybrid_concierge_candidates,
+    _concierge_keyword_terms, _guide_response_for, _honest_match_line, _hybrid_concierge_candidates,
     _like_reference_title, _requested_guide_genres,
 )
 
@@ -44,6 +44,13 @@ class DescriptiveConciergeTests(TestCase):
         )
 
     def guide_patches(self, candidate):
+        def support_from_stored_text(_query, constraints, evidence):
+            normalized = evidence.casefold()
+            return [
+                {"constraint": constraint, "supported": constraint in normalized, "phrase": constraint if constraint in normalized else ""}
+                for constraint in constraints
+            ]
+
         return (
             patch(
                 "catalog.views._cached_query_intent",
@@ -52,12 +59,13 @@ class DescriptiveConciergeTests(TestCase):
             patch("catalog.views.create_embedding", return_value=[0.0] * 1536),
             patch("catalog.views._hybrid_concierge_candidates", return_value=[candidate]),
             patch("catalog.views.choose_guide_candidate", return_value=(candidate.show_id, "Matches: catalog summary evidence.")),
+            patch("catalog.views.assess_catalog_constraint_support", side_effect=support_from_stored_text),
         )
 
     def test_plot_description_selects_catalog_candidate(self):
         show = self.make_show("Supernatural")
         patches = self.guide_patches(self.candidate(show))
-        with patches[0], patches[1], patches[2], patches[3]:
+        with patches[0], patches[1], patches[2], patches[3], patches[4]:
             answer, matches, error, _query, _mode = _guide_response_for(
                 self.user, "two brothers fighting demons"
             )
@@ -71,7 +79,7 @@ class DescriptiveConciergeTests(TestCase):
             synopsis="An anime about a vending machine in another world.",
         )
         patches = self.guide_patches(self.candidate(show))
-        with patches[0], patches[1], patches[2] as hybrid, patches[3]:
+        with patches[0], patches[1], patches[2] as hybrid, patches[3], patches[4]:
             _answer, matches, _error, _query, _mode = _guide_response_for(
                 self.user, "an anime about a vending machine"
             )
@@ -126,7 +134,7 @@ class DescriptiveConciergeTests(TestCase):
         candidate = self.candidate(show)
         patches = self.guide_patches(candidate)
 
-        with patches[0], patches[1], patches[2], patches[3]:
+        with patches[0], patches[1], patches[2], patches[3], patches[4]:
             answer, matches, error, _query, _mode = _guide_response_for(
                 self.user, "two brothers fighting demons"
             )
@@ -146,7 +154,7 @@ class DescriptiveConciergeTests(TestCase):
         alternative = self.make_show("Grimm", synopsis="A detective fights supernatural creatures.")
         candidate = self.candidate(alternative)
         patches = self.guide_patches(candidate)
-        with patches[0], patch("catalog.views.create_embedding") as embed, patches[2] as hybrid, patches[3]:
+        with patches[0], patch("catalog.views.create_embedding") as embed, patches[2] as hybrid, patches[3], patches[4]:
             _answer, matches, _error, _query, _mode = _guide_response_for(
                 self.user, "something like Supernatural"
             )
@@ -158,7 +166,7 @@ class DescriptiveConciergeTests(TestCase):
     def test_like_external_show_uses_one_description_then_embedding(self, _describe):
         show = self.make_show("Dark")
         patches = self.guide_patches(self.candidate(show))
-        with patches[0], patches[1] as embed, patches[2], patches[3]:
+        with patches[0], patches[1] as embed, patches[2], patches[3], patches[4]:
             _guide_response_for(self.user, "similar to Unknown Reference Show")
         self.assertEqual(embed.call_args.args[0], "A time-travel drama with a serious tone.")
 
@@ -208,3 +216,39 @@ class DescriptiveConciergeTests(TestCase):
     def test_like_phrase_parser(self):
         self.assertEqual(_like_reference_title("something like Supernatural"), "Supernatural")
         self.assertEqual(_like_reference_title("similar to Dark?"), "Dark")
+
+    @patch("catalog.views.assess_catalog_constraint_support")
+    def test_meaning_support_accepts_evil_supernatural_and_hunting(self, assess):
+        show = self.make_show(
+            "Supernatural",
+            synopsis="Two brothers are hunting down every evil supernatural force they encounter.",
+        )
+        assess.return_value = [
+            {"constraint": "brothers", "supported": True, "phrase": "Two brothers"},
+            {"constraint": "fighting", "supported": True, "phrase": "hunting down every evil supernatural force"},
+            {"constraint": "demons", "supported": True, "phrase": "evil supernatural force"},
+        ]
+        line, full_match = _honest_match_line("two brothers fighting demons", self.candidate(show))
+        self.assertTrue(full_match)
+        self.assertIn("evil supernatural force", line)
+        self.assertIn("hunting down every evil supernatural force", line)
+
+    @patch("catalog.views.assess_catalog_constraint_support")
+    def test_unsupported_constraint_is_refused(self, assess):
+        show = self.make_show("Supernatural", synopsis="Two brothers hunt supernatural forces.")
+        assess.return_value = [
+            {"constraint": "vending machine", "supported": False, "phrase": ""},
+        ]
+        line, full_match = _honest_match_line("a vending machine", self.candidate(show))
+        self.assertFalse(full_match)
+        self.assertIn("does not verify vending machine", line)
+
+    @patch("catalog.views.assess_catalog_constraint_support")
+    def test_fabricated_supporting_phrase_is_rejected(self, assess):
+        show = self.make_show("Supernatural", synopsis="Two brothers hunt supernatural forces.")
+        assess.return_value = [
+            {"constraint": "demons", "supported": True, "phrase": "They fight demons in Hell"},
+        ]
+        line, full_match = _honest_match_line("demons", self.candidate(show))
+        self.assertFalse(full_match)
+        self.assertIn("does not verify demons", line)

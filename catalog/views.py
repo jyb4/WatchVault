@@ -24,7 +24,7 @@ from pgvector.django import CosineDistance
 from .models import Genre, SearchIndexEntry, Show, ShowEmbedding, TasteProfile, WatchlistItem
 from .forms import WatchVaultSignupForm
 from .rag import (
-    EmbeddingError, choose_guide_candidate, create_embedding, describe_external_show,
+    EmbeddingError, assess_catalog_constraint_support, choose_guide_candidate, create_embedding, describe_external_show,
     interpret_discovery_query, show_document,
 )
 from .tvmaze import (
@@ -305,20 +305,47 @@ def _request_constraints(query):
 
 
 def _catalog_evidence_text(match):
-    """The guardrail may inspect only persisted catalog fields and source text."""
+    """Return the exact persisted text eligible to support a recommendation."""
     show = match.show
-    genres = " ".join(show.genres.values_list("name", flat=True))
+    genres = ", ".join(show.genres.values_list("name", flat=True))
     tags = show.discovery_tags if isinstance(show.discovery_tags, dict) else {}
-    tag_text = " ".join(str(item) for group in (tags.get("topics", []), tags.get("tones", [])) for item in group)
-    return " ".join((match.source_text or "", show.title, show.show_type or "", show.language or "", genres, tag_text)).casefold()
+    tag_text = ", ".join(
+        str(item) for group in (tags.get("topics", []), tags.get("tones", [])) for item in group
+    )
+    return "\n".join((
+        f"Title: {show.title}",
+        f"Summary: {show.synopsis or ''}",
+        f"Genres: {genres}",
+        f"Discovery tags: {tag_text}",
+    ))
 
 
-def _constraint_is_supported(constraint, evidence):
-    aliases = CONCIERGE_CONSTRAINT_ALIASES.get(constraint)
-    if aliases:
-        return any(alias in evidence for alias in aliases)
-    words = _normalized_words(constraint)
-    return bool(words) and all(word in _normalized_words(evidence) for word in words)
+def _normalized_evidence(value):
+    return re.sub(r"\s+", " ", str(value or "")).strip().casefold()
+
+
+def _verified_constraint_support(query, constraints, evidence):
+    """Accept a model support claim only when its quoted phrase is stored."""
+    try:
+        claims = assess_catalog_constraint_support(query, constraints, evidence)
+    except EmbeddingError:
+        # Fail closed: a support claim cannot be made without verified evidence.
+        return {}
+    evidence_normalized = _normalized_evidence(evidence)
+    verified = {}
+    for claim in claims:
+        if not isinstance(claim, dict):
+            continue
+        constraint = str(claim.get("constraint") or "").strip().casefold()
+        phrase = str(claim.get("phrase") or "").strip()
+        if (
+            constraint in constraints
+            and claim.get("supported") is True
+            and phrase
+            and _normalized_evidence(phrase) in evidence_normalized
+        ):
+            verified[constraint] = phrase
+    return verified
 
 
 def _honest_match_line(query, match):
@@ -327,18 +354,24 @@ def _honest_match_line(query, match):
     if not constraints:
         return "Matches: its catalog record is the closest available fit.", True
     evidence = _catalog_evidence_text(match)
-    supported = [item for item in constraints if _constraint_is_supported(item, evidence)]
+    support_phrases = _verified_constraint_support(query, constraints, evidence)
+    supported = [item for item in constraints if item in support_phrases]
     missing = [item for item in constraints if item not in supported]
     if not supported and len(constraints) > 1:
         return "", False
     if missing:
-        support_text = ", ".join(supported) if supported else "a related catalog record"
+        support_text = "; ".join(
+            f"“{support_phrases[item]}” supports {item}" for item in supported
+        ) if supported else "a related catalog record"
         return (
-            f"Closest available match: catalog evidence supports {support_text}, "
-            f"but it does not support {', '.join(missing)}.",
+            f"Closest available match: {support_text}, "
+            f"but its catalog record does not verify {', '.join(missing)}.",
             False,
         )
-    return f"Matches: catalog evidence supports {', '.join(supported)}.", True
+    support_text = "; ".join(
+        f"“{support_phrases[item]}” supports {item}" for item in supported
+    )
+    return f"Matches: {support_text}.", True
 
 
 def _hybrid_concierge_candidates(
