@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}AI Guide | WatchVault{% endblock %}
 {% block content %}
 <section class="catalog-page semantic-guide">
@@ -9,3 +10,4 @@
   {% if matches %}<section class="semantic-results"><p class="eyebrow">BASED ON THESE SHOWS</p><h2>Matches for “{{ query }}”</h2><div class="premium-grid catalog-card-grid">{% for match in matches %}{% include "catalog/partials/home_show_card.html" with show=match.show %}{% endfor %}</div></section>{% elif query and not error %}<p class="empty-state">WatchVault is still preparing its catalog embeddings. Try again shortly.</p>{% endif %}
 </section>
 {% endblock %}
+{% block legacy_scripts %}<script src="{% static 'js/live-search.js' %}" defer></script><script src="{% static 'js/home-cards.js' %}" defer></script>{% endblock %}

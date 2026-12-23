@@ -265,3 +265,26 @@ body:has(.v2-vault-app), body:has(.v2-detail-app), body:has(.v2-discover-app) { 
   .v2-vault-card { grid-template-columns:4.25rem minmax(0,1fr); min-height:6.7rem; padding:.7rem; }
   .v2-vault-art { width:4.25rem; }
 }
+
+/* Keep every V2 phone control comfortably tappable without changing the visual system. */
+#watchvault-concierge .rail-nav-btn,
+#watchvault-concierge .prompt-button,
+#watchvault-concierge .theme-btn,
+#watchvault-concierge .logout-button,
+#watchvault-concierge .command-button,
+#watchvault-concierge [data-ai-guide-reset] {
+  min-height:44px;
+}
+.v2-discover-search button,
+.v2-filter-row a,
+.v2-primary-action,
+.v2-episode-row form button {
+  min-height:44px;
+}
+.v2-filter-row a,
+.v2-primary-action {
+  display:inline-flex;
+  align-items:center;
+}
+.v2-vault-card > div { padding-right:3rem; }
+.v2-vault-card form button { width:2.75rem; height:2.75rem; }

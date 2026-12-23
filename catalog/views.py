@@ -214,10 +214,31 @@ def signup(request):
             login(request, user)
             if url_has_allowed_host_and_scheme(next_url, {request.get_host()}):
                 return redirect(next_url)
-            return redirect("watchlist")
+            return redirect("home")
     else:
         form = WatchVaultSignupForm()
-    return render(request, "registration/signup.html", {"form": form, "next": next_url})
+    return render(request, "registration/signup.html", {"form": form, "next": next_url, "is_auth_page": True})
+
+
+def _error_page(request, template_name, status, heading, message):
+    """Render a safe, database-free public error page."""
+    return render(request, template_name, {"heading": heading, "message": message}, status=status)
+
+
+def error_400(request, exception=None):
+    return _error_page(request, "errors/400.html", 400, "That request did not work.", "Try again from WatchVault.")
+
+
+def error_403(request, exception=None):
+    return _error_page(request, "errors/403.html", 403, "You do not have access to this page.", "Sign in with the right account or return to the concierge.")
+
+
+def error_404(request, exception=None):
+    return _error_page(request, "errors/404.html", 404, "That page is not in WatchVault.", "Try the concierge or browse the catalog.")
+
+
+def error_500(request):
+    return _error_page(request, "errors/500.html", 500, "WatchVault hit a temporary problem.", "Nothing was changed. Please try again in a moment.")
 
 
 def _guide_search_plan(query, context_query):

@@ -36,4 +36,5 @@
   {% else %}<div class="episode-empty"><p>Episode information is temporarily unavailable.</p>{% if show.source_name == "TVmaze" and show.source_id %}<button type="button" data-retry-episode-guide>Try again</button>{% endif %}</div>{% endif %}
 </section>
 {% endblock %}
+{% block legacy_scripts %}<script src="{% static 'js/live-search.js' %}" defer></script><script src="{% static 'js/home-cards.js' %}" defer></script><script src="{% static 'js/async-watchlist.js' %}" defer></script>{% endblock %}
 {% block scripts %}<script src="{% static 'js/episode-browser.js' %}" defer></script><script src="{% static 'js/show-detail.js' %}" defer></script>{% endblock %}

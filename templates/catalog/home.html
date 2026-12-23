@@ -15,4 +15,5 @@
   <section class="ref-section"><div class="ref-section-head"><div><p class="ref-section-kicker">FOR YOUR WATCHLIST</p><h2>More to Discover</h2></div></div><div class="ref-poster-grid">{% for show in more_to_discover %}{% include "catalog/partials/reference_show_card.html" with show=show %}{% endfor %}</div></section>
 </main>
 {% endblock %}
+{% block legacy_scripts %}<script src="{% static 'js/live-search.js' %}" defer></script><script src="{% static 'js/home-cards.js' %}" defer></script><script src="{% static 'js/async-watchlist.js' %}" defer></script>{% endblock %}
 {% block scripts %}<script src="{% static 'js/carousel.js' %}" defer></script>{% endblock %}
