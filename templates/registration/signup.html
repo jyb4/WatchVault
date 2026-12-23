@@ -15,5 +15,5 @@
   </form>
   <p class="auth-switch">Already have an account? <a href="{% url 'login' %}?next={{ next|urlencode }}">Sign in</a>.</p></div>
 </section>
-{% block scripts %}<script src="{% static 'js/signup-validation.js' %}" defer></script>{% endblock %}
 {% endblock %}
+{% block scripts %}<script src="{% static 'js/signup-validation.js' %}" defer></script>{% endblock %}

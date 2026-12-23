@@ -45,3 +45,7 @@ class SiteShellTests(TestCase):
             self.assertNotContains(response, "js/home-cards")
             self.assertNotContains(response, "js/async-watchlist")
             self.assertNotContains(response, "data-search-open")
+        self.assertEqual(
+            self.client.get(reverse("signup")).content.count(b"js/signup-validation"),
+            1,
+        )
