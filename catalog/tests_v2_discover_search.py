@@ -122,3 +122,28 @@ class V2DiscoverSearchTests(TestCase):
         }):
             response = self.client.get(reverse("v2-source-show", args=[456]), secure=True)
         self.assertRedirects(response, reverse("v2-show-detail", args=["a-new-result-456"]), fetch_redirect_response=False)
+
+    @patch("catalog.views.fetch_show")
+    def test_v2_source_imports_a_title_longer_than_legacy_slug_limit(self, fetch_show):
+        """Long TVmaze titles must not overflow the former 50-character slug."""
+        title = "Reborn as a Vending Machine, I Now Wander the Dungeon"
+        fetch_show.return_value = {
+            "id": 69453,
+            "name": title,
+            "summary": "<p>A person becomes a vending machine.</p>",
+            "image": {},
+            "genres": ["Anime"],
+            "rating": {},
+        }
+
+        response = self.client.get(reverse("v2-source-show", args=[69453]), secure=True)
+
+        show = Show.objects.get(source_name="TVmaze", source_id="69453")
+        self.assertEqual(show.title, title)
+        self.assertGreater(len(show.title), 50)
+        self.assertLessEqual(len(show.slug), 255)
+        self.assertRedirects(
+            response,
+            reverse("v2-show-detail", args=[show.slug]),
+            fetch_redirect_response=False,
+        )

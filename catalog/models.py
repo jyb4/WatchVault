@@ -9,8 +9,10 @@ from pgvector.django import VectorField
 
 
 class Genre(models.Model):
-    name = models.CharField(max_length=80, unique=True)
-    slug = models.SlugField(unique=True)
+    # TVmaze genre and show names are external catalog data. Keep enough room
+    # that an uncommon long value cannot make an import fail.
+    name = models.CharField(max_length=255, unique=True)
+    slug = models.SlugField(max_length=255, unique=True)
 
     class Meta:
         ordering = ["name"]
@@ -62,11 +64,12 @@ class Show(models.Model):
         DRAFT = "draft", "Draft"
         PUBLISHED = "published", "Published"
 
-    title = models.CharField(max_length=255)
-    slug = models.SlugField(unique=True)
+    title = models.CharField(max_length=500)
+    slug = models.SlugField(max_length=255, unique=True)
     synopsis = models.TextField(blank=True)
-    poster_url = models.URLField(blank=True)
+    poster_url = models.URLField(max_length=1000, blank=True)
     card_poster_url = models.URLField(
+        max_length=1000,
         blank=True,
         help_text="Smaller TVmaze artwork used in compact cards and rails.",
     )
@@ -78,11 +81,11 @@ class Show(models.Model):
     tvmaze_metadata_checked_at = models.DateTimeField(null=True, blank=True, help_text="When TVmaze metadata was last checked.")
     tvmaze_metadata_error = models.CharField(max_length=80, blank=True, help_text="Last terminal TVmaze metadata result, such as not_found.")
     external_rating = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
-    network = models.CharField(max_length=120, blank=True)
+    network = models.CharField(max_length=500, blank=True)
     genres = models.ManyToManyField(Genre, blank=True)
     source_name = models.CharField(max_length=100, blank=True, null=True)
     source_id = models.CharField(max_length=100, blank=True, null=True)
-    source_url = models.URLField(blank=True)
+    source_url = models.URLField(max_length=1000, blank=True)
     import_updated_at = models.DateTimeField(null=True, blank=True)
     latest_episode_airdate = models.DateField(
         null=True,
@@ -157,10 +160,10 @@ class SearchIndexEntry(models.Model):
 
     source_name = models.CharField(max_length=100)
     source_id = models.CharField(max_length=100)
-    title = models.CharField(max_length=255)
+    title = models.CharField(max_length=500)
     aliases = models.JSONField(default=list, blank=True)
-    poster_url = models.URLField(blank=True)
-    source_url = models.URLField(blank=True)
+    poster_url = models.URLField(max_length=1000, blank=True)
+    source_url = models.URLField(max_length=1000, blank=True)
     external_rating = models.DecimalField(max_digits=3, decimal_places=1, null=True, blank=True)
     popularity_boost = models.PositiveIntegerField(default=0)
     updated_at = models.DateTimeField(auto_now=True)

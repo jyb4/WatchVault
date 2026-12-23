@@ -20,6 +20,15 @@ class TVmazeMetadataTests(TestCase):
         self.assertEqual(show.tvmaze_status, "Running")
         self.assertEqual(show.popularity, 87.4)
 
+    @patch("catalog.tvmaze.Genre.objects.get_or_create", side_effect=RuntimeError("genre write failed"))
+    def test_failed_import_rolls_back_the_new_show(self, _genre_create):
+        with self.assertRaises(RuntimeError):
+            upsert_show({
+                "id": 987, "name": "Atomic Import", "image": {},
+                "genres": ["Drama"], "rating": {},
+            }, publish=True)
+        self.assertFalse(Show.objects.filter(source_name="TVmaze", source_id="987").exists())
+
     @patch("catalog.management.commands.backfill_tvmaze_metadata.time.sleep")
     @patch("catalog.management.commands.backfill_tvmaze_metadata.fetch_show_strict")
     def test_backfill_updates_only_incomplete_records_and_is_resumable(self, fetch_show, _sleep):
