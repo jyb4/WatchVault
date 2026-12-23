@@ -225,7 +225,7 @@ body:has(.v2-vault-app), body:has(.v2-detail-app), body:has(.v2-discover-app) { 
 .v2-vault-app .workspace-status a { color:var(--text-secondary); font:700 .66rem 'Plus Jakarta Sans',system-ui,sans-serif; text-decoration:none; }
 .v2-vault-app .workspace-status a:hover { color:var(--accent); }
 .v2-vault-content { width:min(100%,70rem); padding:clamp(2rem,5vw,4.5rem); }
-.v2-vault-content h1 { margin:.65rem 0 .7rem; color:var(--text-primary); font:clamp(2.5rem,5vw,4.8rem)/.95 'Instrument Serif',Georgia,serif; letter-spacing:-.05em; }
+.v2-vault-content h1 { margin:.65rem 0 .7rem; overflow-wrap:anywhere; color:var(--text-primary); font:clamp(2.5rem,5vw,4.8rem)/.95 'Instrument Serif',Georgia,serif; letter-spacing:-.05em; }
 .v2-vault-intro { max-width:36rem; margin:0; color:var(--text-secondary); font-size:.94rem; line-height:1.65; }
 .v2-vault-section { margin-top:3rem; }
 .v2-vault-section h2 { display:flex; align-items:center; gap:.7rem; margin:0 0 1rem; color:var(--text-primary); font:1.4rem 'Instrument Serif',Georgia,serif; }
